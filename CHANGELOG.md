@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v0.1.10
+
+- feat(assets): 同步寫台文 c773017——主字典照教典推薦用字正規化（合房→敆房 等，舊寫法留做後選）佮第二輪用字審核（照 `orthography_overrides.tsv`）；扽張、怯證據不足，維持原寫法
+
 ### v0.1.9
 
 - v0.1.8 tag 的 release CI 擋佇 code style（merge 後 ktlint 格式）佮上游新的主題 golden／診斷測試，無產出 APK，改發 v0.1.9

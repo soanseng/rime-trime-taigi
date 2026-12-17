@@ -151,16 +151,18 @@ ksp {
 
 // 拍台文 fork: 上游 patches/lua.patch 不會自動套用, 這裡在 CMake configure 前套用
 // (bionic API21 arm32 的 fseeko/ftello 未宣告, Lua LUA_USE_POSIX 分支編不過).
+// 用 git 而非 bash: Windows 上 CreateProcess 先搜 System32, "bash" 會變成 WSL 啟動器而失敗.
+// 已套用時 git apply 會失敗, 忽略 exit code 即冪等 (同 Makefile patch-apply).
 val applyUpstreamLuaPatch: TaskProvider<Exec> =
     tasks.register<Exec>("applyUpstreamLuaPatch") {
-        description = "Apply patches/lua.patch to thirdparty lua5.4 (idempotent)"
-        val target = "app/src/main/jni/librime/plugins/librime-lua/thirdparty"
-        val patchFile = rootProject.file("patches/lua.patch").absolutePath
+        description = "Apply patches/lua.patch to librime-lua-deps lua5.4 (idempotent)"
         commandLine(
-            "bash",
-            "-c",
-            "patch -N --forward -p1 -d '$target' -i '$patchFile' || true",
+            "git",
+            "apply",
+            "--directory=app/src/main/jni/librime-lua-deps",
+            "patches/lua.patch",
         )
+        isIgnoreExitValue = true
         workingDir = rootProject.projectDir
     }
 

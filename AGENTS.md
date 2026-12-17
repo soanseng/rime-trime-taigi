@@ -14,7 +14,7 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 
 `app/src/main/jni/librime-lua-deps` **目前 checkout** 帶有髒污（lua.patch 套用結果 — 這是當前狀態描述，非永久保證）：
 
-- `M lua5.4/liolib.c`（+2 −1）＝ [`patches/lua.patch`](patches/lua.patch) 已套用 — 修 NDK 舊平台（API <24 且 32 位元）的 `fseeko` 連結。`app/build.gradle.kts` 的 `applyUpstreamLuaPatch` 會在 `configureCMake*` 前以 `patch -N --forward` 冪等套用；這份髒污就是套用結果，submodule 被重置後下次 build 會再套上。
+- `M lua5.4/liolib.c`（+2 −1）＝ [`patches/lua.patch`](patches/lua.patch) 已套用 — 修 NDK 舊平台（API <24 且 32 位元）的 `fseeko` 連結。`app/build.gradle.kts` 的 `applyUpstreamLuaPatch` 會在 `configureCMake*` 前以 `git apply`（已套用則忽略失敗）冪等套用；這份髒污就是套用結果，submodule 被重置後下次 build 會再套上。
 - `lua5.4/liolib.c.rej`（若有）＝ 重複套用的殘骸。判讀：內容與 lua.patch 同一 hunk、且 `liolib.c` 已含 `ANDROID_PLATFORM` guard（約 118 行）→ 可刪；**內容不同或 guard 不在 → 停下調查，先備份再動**。
 
 任何更新動作前先 `git status` 盤點；**禁止**對 submodule `reset --hard` 或直接覆寫未查明的髒污。

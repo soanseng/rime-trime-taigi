@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v0.1.12
+
+- feat(assets): 同步寫台文 9e14f71——選字免切模式、Telex 越南式改調／還原、退格後英文還原修正、文法虛詞選字、900 例句入聲詞頻、台語詞 → Emoji；面板提掉選字鍵（`preset_keys` 113→115）；上游 base 仍是 Trime v3.3.13
+- build: `versionCode` 依 pre-release 階段（alpha／beta／rc／正式）遞增
+- fix(build): `applyUpstreamLuaPatch` 改用 `git apply` 並指向 `librime-lua-deps`（舊路徑 task 執行時不存在，patch 從未套用；Windows 上 `bash` 又解析成 WSL 啟動器而失敗）
+
 ### v0.1.11
 
 - feat(assets): 同步寫台文 39c1da1——輕聲助詞 矣/啊/乎/喔 等打 `ah` 等通揣著；矣 權重過 啊，來矣、去矣、好矣 等完成貌詞條排頭前（原本出「來啊」）；上游 base 仍是 Trime v3.3.13

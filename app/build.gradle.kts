@@ -16,15 +16,27 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// 拍台文 fork 版號：gradle.properties 的 taigiVersion（x.y.z 或 x.y.z-beta.N，與 git tag vX.Y.Z… 一致）。
-// beta 與同號正式版共用 versionCode（後綴只進 versionName）；beta 標 prerelease（release-ci）。
-// versionCode 必須逐版遞增，Android 才能覆蓋升級（Obtainium 亦依此判斷）；
-// 1_00_000_000 起跳，保證大於上游沿用的 20260901。
+// 拍台文 fork 版號：gradle.properties 的 taigiVersion（x.y.z 或 x.y.z-alpha.N／-beta.N／-rc.N，與 git tag v… 一致）。
+// versionCode 必須逐版遞增，Android 才能覆蓋升級（Obtainium 亦依此判斷）：
+//   200_000_000 + major×10_000_000 + minor×100_000 + patch×100 + stage
+//   stage：alpha.N＝N（1-39）、beta.N＝40+N（1-39）、rc.N＝80+N（1-18）、正式版＝99
+// 所以 0.1.12-beta.2 < 0.1.12-rc.1 < 0.1.12 < 0.1.13-beta.1；2 億起跳，大於舊公式
+// （1 億＋major×1e6＋minor×1e3＋patch，最後一版 0.1.12-beta.2＝100_001_012）佮上游的 20260901。
 val taigiVersion: String = providers.gradleProperty("taigiVersion").get()
-val taigiVersionCode: Int =
-    Regex("""(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.]+)?""").matchEntire(taigiVersion)?.destructured?.let { (major, minor, patch) ->
-        100_000_000 + major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
-    } ?: error("taigiVersion must be x.y.z or x.y.z-suffix, got '$taigiVersion'")
+val taigiVersionCode: Int = run {
+    val m = Regex("""(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?""").matchEntire(taigiVersion)
+        ?: error("taigiVersion must be x.y.z or x.y.z-(alpha|beta|rc).N, got '$taigiVersion'")
+    val (major, minor, patch, stageName, stageNo) = m.destructured
+    val n = stageNo.toIntOrNull() ?: 0
+    val stage = when (stageName) {
+        "alpha" -> n.takeIf { it in 1..39 }
+        "beta" -> (40 + n).takeIf { n in 1..39 }
+        "rc" -> (80 + n).takeIf { n in 1..18 }
+        else -> 99
+    } ?: error("taigiVersion pre-release number out of range: '$taigiVersion'")
+    require(minor.toInt() < 100 && patch.toInt() < 1000) { "taigiVersion minor<100, patch<1000: '$taigiVersion'" }
+    200_000_000 + major.toInt() * 10_000_000 + minor.toInt() * 100_000 + patch.toInt() * 100 + stage
+}
 
 android {
     namespace = "com.osfans.trime"

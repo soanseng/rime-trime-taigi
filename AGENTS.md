@@ -56,6 +56,6 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 - 台語資產全部由 `sync_taigi_assets.sh` 從 rime-phah-taibun 產出 — 上游 merge 後**必重跑**，並 commit 其輸出（含 `taigi-assets.lock`）
 - 發版前先 `make check-taigi-sync`：拍台文 repo 自上次同步後若有 schema／lua／opencc／打包相關 commit，會列出並失敗 → 先重跑同步
 - tag 前置條件：`git status` 乾淨（僅容忍已知 `liolib.c` 髒污）＋ 實機煙霧通過
-- 版本各自獨立：上游 `v3.3.x`、本 repo `v0.1.x`（`taigiVersion`＝tag，`versionCode`＝100000000＋major×1000000＋minor×1000＋patch，必須遞增）；release notes 記錄對應 base
+- 版本各自獨立：上游 `v3.3.x`、本 repo `v0.1.x`（`taigiVersion`＝tag，`versionCode`＝200000000＋major×10000000＋minor×100000＋patch×100＋stage（alpha.N＝N、beta.N＝40＋N、rc.N＝80＋N、正式＝99；見 app/build.gradle.kts），必須遞增；beta tag 寫 `v0.1.<n>-beta.<k>`）；release notes 記錄對應 base
 - `CHANGELOG.md` 頂端「拍台文 fork」段每版補一條
 - Release CI 前提（2026-10-02 驗證）：repo 需設 4 個 secrets — `SIGNING_KEY`（release keystore 檔案 `base64 -w0`）、`KEY_STORE_PASSWORD`、`ALIAS`、`KEY_PASSWORD`；缺任一則 `packageRelease` 讀不到 store 而失敗。`release-ci.yml` 需 `permissions: contents: write`，否則 `GITHUB_TOKEN` 建 Release 得 `403 Resource not accessible by integration`。Signer 必須與既有 APK 一致（`apksigner verify --print-certs` SHA-256 比對），換 key 會斷升級

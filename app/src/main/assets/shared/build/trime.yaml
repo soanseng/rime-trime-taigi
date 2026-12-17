@@ -5,7 +5,7 @@
 # Trime default style settings
 # encoding: utf-8
 
-config_version: "3.0-ptaibun8"
+config_version: "3.0-ptaibun10"
 name: 寫台文·數字列 #方案名稱
 author: osfans #作者資訊
 
@@ -973,9 +973,12 @@ preset_keys:
   updateConfig: {label: 更新配置, send: FUNCTION, command: apply, option: "UPDATE_CONFIG"} #更新配置文件
   RepeatCommit: {label: 重複, command: commit, option: "%1$s"}    #重复输入刚上屏的内容
 
-  Taigi_Tab:
-    label: 選字
-    send: Tab
+  Taigi_Mode:
+    toggle: ascii_mode
+    send: SWITCH_CHARSET
+    states:
+    - 台文
+    - 西文
   Taigi_Roman:
     label: 羅
     send: backslash
@@ -993,6 +996,16 @@ preset_keys:
     states:
     - 漢羅
     - 全羅
+  Taigi_Manual:
+    label: 手動漢羅
+    send: SWITCH_CHARSET
+    toggle: hanlo_manual
+    states:
+    - 自動漢羅
+    - 手動漢羅
+  Taigi_Return:
+    label: 羅馬字
+    send: Return
   Taigi_Menu:
     label: 方案
     send: MENU
@@ -1766,25 +1779,27 @@ preset_keyboards:
     name: 寫台文
     ascii_mode: 0
     width: 10
-    height: 44
+    height: 48
     lock: false
     keys:
-    - click: Taigi_Tab
-      width: 14
     - click: Taigi_Roman
-      width: 10
+      width: 25
     - click: Page_Up
-      width: 12
+      width: 25
     - click: Page_Down
-      width: 12
+      width: 25
+    - click: BackToPreviousSyllable
+      width: 25
     - click: Taigi_Poj
-      width: 16
+      width: 20
     - click: Taigi_Hanlo
-      width: 16
+      width: 20
+    - click: Taigi_Manual
+      width: 20
     - click: Taigi_Menu
-      width: 10
+      width: 20
     - click: Taigi_Back
-      width: 10
+      width: 20
   phah_taibun:
     name: 寫台文40鍵
     author: osfans <waxaca@163.com>
@@ -1876,16 +1891,18 @@ preset_keyboards:
     - click: Shift_L
     - click: Keyboard_symbols
       long_click: Keyboard_number
-    - click: Mode_switch
+    - click: Taigi_Mode
       long_click: Taigi_Panel
     - click: space
       width: 30
     - click: "'"
       long_click: '"'
     - click: BackSpace
+      swipe_left: BackToPreviousSyllable
+      swipe_up: Escape
       width: 15
     - click: Return
-      composing: Return1
+      composing: Taigi_Return
       long_click: CommitComment
       width: 15
   phah_taibun_telex:
@@ -1979,15 +1996,17 @@ preset_keyboards:
     - click: Shift_L
     - click: Keyboard_symbols
       long_click: Keyboard_number
-    - click: Mode_switch
+    - click: Taigi_Mode
       long_click: Taigi_Panel
     - click: space
       width: 30
     - click: "'"
       long_click: '"'
     - click: BackSpace
+      swipe_left: BackToPreviousSyllable
+      swipe_up: Escape
       width: 15
     - click: Return
-      composing: Return1
+      composing: Taigi_Return
       long_click: CommitComment
       width: 15

@@ -19,9 +19,12 @@ phah_taibun_commit   = require("phah_taibun_commit")
 phah_taibun_long_word = require("phah_taibun_long_word")
 phah_taibun_recommend = require("phah_taibun_recommend")
 phah_taibun_origin   = require("phah_taibun_origin")
+phah_taibun_roman_mode = require("phah_taibun_roman_mode")
+phah_taibun_emoji_slot = require("phah_taibun_emoji_slot")
 phah_taibun_reverse_format = require("phah_taibun_reverse_format")
 phah_taibun_telex = require("phah_taibun_telex")
 phah_taibun_toneless = require("phah_taibun_toneless")
+phah_taibun_homograph = require("phah_taibun_homograph")
 
 -- liu (rime-liur) registrations appended - same strategy as install_windows.ps1
 

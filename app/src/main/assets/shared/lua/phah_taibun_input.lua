@@ -1,7 +1,14 @@
 -- phah_taibun_input.lua
 -- Pre-processor for:
 --   1. Uppercase letter interception (Shift+letter → lowercase + capitalize flag)
---   2. Tab selection mode (freeze speller, enable asdf candidate selection)
+--   2. Candidate selection without a mode (menu/alternative_select_keys):
+--        - 標準：q w d f z x v y 隨時選字（TL/POJ 拼袂出來的字母）；數字是聲調，
+--          聲調拍好後隨閣按數字（"tsiah8" 後按 2）＝選字
+--        - Telex：聲調佇字母，數字 1-8 隨時選字
+--      手動漢羅：↑↓ 反白後按 \ 標記該詞為羅馬字
+--   3. Lone Shift tap toggles 台文/ABC (ascii_composer's Shift switch is off
+--      because it cannot see Shift+letter that this module swallows)
+--   4. Ctrl+Shift+P/L/M toggle TL/POJ、漢羅/全羅、自動/手動漢羅 while composing
 --
 -- Must be first in the processor chain (before ascii_composer)
 
@@ -14,29 +21,158 @@ if ok and mod then
   data_mod = mod
 end
 
--- Selection key set: asdfghjkl; (mapped to candidate indices 0-9)
--- Number keys are NOT selection keys — they pass through for tone input
-local SELECTION_KEYS = {}
-for i, byte in ipairs({
-  0x61, 0x73, 0x64, 0x66, 0x67, 0x68, 0x6a, 0x6b, 0x6c, 0x3b, -- a s d f g h j k l ;
-}) do
-  SELECTION_KEYS[byte] = i - 1  -- 0-based index
+-- Bare digit 1-9 → 0-8 (the after-tone shortcut of the standard schema).
+local function digit_index(repr)
+  local d = repr:match("^([1-9])$")
+  return d and tonumber(d) - 1 or nil
 end
 
--- Helper: set or clear the selection mode prompt on the current segment
-local function update_prompt(context, entering)
-  local comp = context.composition
-  if comp and not comp:empty() then
-    local seg = comp:back()
-    seg.prompt = entering and "〔選字：asdf 選字／Esc 取消〕" or ""
+-- Inputs whose digits are part of a special-mode query, never tone/select keys:
+-- ` symbol menu (`25), ; phrase, ~ reverse lookup, ? wildcard, vv* help.
+local function is_special_input(input)
+  return input:match("^[`;~]") ~= nil
+    or input:find("?", 1, true) ~= nil
+    or input:match("^vv") ~= nil
+end
+
+-- Commit/confirm one candidate according to the active output mode, and track
+-- it for homophone lookup. Shared with phah_taibun_commit (partial selection
+-- followed by punctuation).
+local function commit_candidate(engine, state, cand)
+  local context = engine.context
+  local manual_mix = context:get_option("hanlo_manual")
+  local full_roman = context:get_option("full_romanization")
+  local input_len = #(context.input or "")
+  -- 全羅 mode: direct romanization commit only when the candidate covers
+  -- the whole input from its start. Mid-sentence selection (more input
+  -- precedes or follows) must confirm the hanzi into the composition so
+  -- the rest keeps composing (連打), same as 漢羅 mode.
+  if full_roman and data_mod and input_len > 0
+     and cand.start == 0 and cand._end and cand._end >= input_len then
+    if data_mod.commit_with_roman(engine, context, cand, state) then
+      context:clear()
+    else
+      -- No romanization extractable: keep the composition instead of
+      -- silently dropping the input.
+      context:confirm_current_selection()
+    end
+  elseif full_roman and data_mod then
+    -- 連打 (全羅): remember the picked word's romanization, then confirm
+    -- so the remaining input keeps composing. The buffer is prepended at
+    -- the final Space (phah_taibun_commit) or committed here when this
+    -- selection completes the whole input.
+    local picked = data_mod.extract_roman(cand, context, engine)
+    if picked then
+      state.roman_buffer = state.roman_buffer
+        and (state.roman_buffer .. " " .. picked) or picked
+    end
+    if picked and cand._end and cand._end >= input_len then
+      local roman = state.roman_buffer
+      state.roman_buffer = nil
+      if state.capitalize_next then
+        roman = data_mod.capitalize_first(roman)
+      end
+      engine:commit_text(roman)
+      state.capitalize_next = false
+      context:clear()
+    else
+      context:confirm_current_selection()
+    end
+  elseif manual_mix and data_mod then
+    -- 手動漢羅: confirmed words keep hanzi; a backslash-marked word
+    -- contributes its romanization (follows poj_mode via extract_roman).
+    -- Segments assemble left to right; Space outputs mix + hanzi rest.
+    local marked = state.mark_roman
+    state.mark_roman = nil
+    if marked then
+      data_mod.mix_append(state, #cand.text, marked, true)
+    else
+      data_mod.mix_append(state, #cand.text, cand.text, false)
+    end
+    if cand._end and cand._end >= input_len then
+      -- selection completes the sentence: commit the assembled mix now
+      local text = state.mix_output
+      state.mix_output, state.mix_bytes, state.mix_last_han = nil, 0, nil
+      if state.capitalize_next then
+        text = data_mod.capitalize_first(text)
+      end
+      engine:commit_text(text)
+      state.capitalize_next = false
+      context:clear()
+    else
+      context:confirm_current_selection()
+    end
+  else
+    context:confirm_current_selection()
   end
+  -- Track for homophone
+  if data_mod and data_mod.utf8_len(cand.text) == 1 then
+    state.last_text = cand.text
+    state.last_code = data_mod.extract_raw_code(cand)
+  else
+    state.last_text = nil
+    state.last_code = nil
+  end
+end
+
+-- Select the idx-th (0-based) candidate of the current page. Returns false
+-- (selection untouched) when the page has no such candidate.
+local function select_nth(env, idx)
+  local context = env.engine.context
+  local comp = context.composition
+  if comp:empty() then return false end
+  local seg = comp:back()
+  local old_idx = seg.selected_index
+  local page = math.floor(old_idx / env.page_size)
+  seg.selected_index = page * env.page_size + idx
+  local cand = context:get_selected_candidate()
+  if not cand then
+    seg.selected_index = old_idx
+    return false
+  end
+  commit_candidate(env.engine, env.state, cand)
+  return true
+end
+
+-- Index the select key `ch` picks on this keypress, or nil when the key types.
+-- Select keys (menu/alternative_select_keys) are live whenever a menu is open:
+-- they are keys the speller never needs there (standard: letters no TL/POJ
+-- syllable spells; Telex: digits, the tones being letters). `vv…` help keeps
+-- its v's; ~ ? ; queries type their letters/digits; the ` symbol menus take
+-- letters only (their query is digits).
+local function select_index(env, context, ch)
+  if not context:has_menu() then return nil end
+  local input = context.input or ""
+  if input == "" then return nil end
+  local idx = env.select_map[ch]
+  if idx then
+    if (input .. ch):match("^vv") then return nil end
+    if is_special_input(input) and not (input:match("^`") and ch:match("%a")) then
+      return nil
+    end
+    return idx
+  end
+  -- Standard schema: a digit right after a finished tone digit ("tsiah8" + 2)
+  -- cannot be another tone, so it picks.
+  if env.digit_after_tone and not is_special_input(input) and input:match("%d$") then
+    return digit_index(ch)
+  end
+  return nil
 end
 
 function M.init(env)
   local config = env.engine.schema.config
-  env.page_size = config:get_int("menu/page_size") or 10
+  env.page_size = config:get_int("menu/page_size") or 8
+  local keys = config:get_string("menu/alternative_select_keys") or "qwdfzxvy"
+  env.select_map = {}
+  for i = 1, #keys do
+    env.select_map[keys:sub(i, i)] = i - 1
+  end
+  -- Digits are tones only when they are not the select keys themselves.
+  env.digit_after_tone = env.select_map["1"] == nil
+  local shift = config:get_bool("phah_taibun_input/shift_toggle")
+  env.shift_toggle = (shift ~= false)
   env.state = data_mod and data_mod.get_shared_state() or {
-    selection_mode = false,
     capitalize_next = true,
     last_text = nil,
     last_code = nil,
@@ -44,32 +180,84 @@ function M.init(env)
   }
 end
 
+local SHIFT_KEYCODES = { [0xFFE1] = true, [0xFFE2] = true }  -- Shift_L / Shift_R
+local TOGGLE_OPTIONS = { p = "poj_mode", l = "full_romanization", m = "hanlo_manual" }
+
 function M.func(key, env)
   local context = env.engine.context
   local state = env.state
 
-  -- Reset selection mode, the 全羅 romanization buffer, and the 手動漢羅
-  -- mix state if composition was cleared externally
+  -- Reset the 全羅 romanization buffer and the 手動漢羅 mix state if the
+  -- composition was cleared externally
   if not context:is_composing() then
-    state.selection_mode = false
     state.roman_buffer = nil
     state.mix_output, state.mix_bytes, state.mix_last_han = nil, 0, nil
     state.mark_roman = nil
   end
 
+  -- Lone Shift tap → toggle 台文/ABC. Any other key pressed while Shift is
+  -- held (Shift+letter capitals) cancels the tap.
+  if SHIFT_KEYCODES[key.keycode] then
+    if env.shift_toggle then
+      if not key:release() then
+        env.shift_pending = true
+      elseif env.shift_pending then
+        env.shift_pending = false
+        if context:is_composing() then
+          env.engine:commit_text(context.input or "")
+          context:clear()
+        end
+        context:set_option("ascii_mode", not context:get_option("ascii_mode"))
+      end
+    end
+    return 2
+  end
+
   -- Ignore key releases
   if key:release() then return 2 end
+  env.shift_pending = false
+
+  local repr = key:repr()
+
+  -- ============================================================
+  -- Ctrl+Shift+P/L/M: toggle output switches while composing
+  -- (when idle the keys stay with the application; use F4 then)
+  -- ============================================================
+  if context:is_composing() then
+    -- librime prints modifiers as Shift+Control+<key>
+    local letter = repr:match("^Shift%+Control%+(%a)$")
+      or repr:match("^Control%+Shift%+(%a)$")
+    local option = letter and TOGGLE_OPTIONS[letter:lower()]
+    if option then
+      context:set_option(option, not context:get_option(option))
+      return 1
+    end
+  end
+
+  -- ============================================================
+  -- Ctrl+BackSpace: delete the whole last syllable. librime's back_syllable
+  -- only drops one letter when the composition is a single segment.
+  -- ============================================================
+  if repr == "Control+BackSpace" and context:is_composing() then
+    local input = context.input or ""
+    if input ~= "" and not is_special_input(input) then
+      local script = context:get_script_text() or ""
+      local last = script:match("([^%s]+)%s*$")
+      local n = last and #(last:gsub("%-", "")) or 0
+      if n > 0 and n <= #input then
+        context:pop_input(n)
+        return 1  -- kAccepted
+      end
+    end
+  end
 
   -- ============================================================
   -- UPPERCASE INTERCEPTION: Shift+letter → lowercase + capitalize
-  -- Only when in 台文 mode (not ascii_mode) and not in selection mode
+  -- Only when in 台文 mode (not ascii_mode)
   -- key:repr() returns "Shift+a" or "Shift+A" for Shift+letter,
   -- or just "A" on some platforms
   -- ============================================================
-  if not state.selection_mode
-     and not context:get_option("ascii_mode")
-  then
-    local repr = key:repr()
+  if not context:get_option("ascii_mode") then
     local letter = repr:match("^Shift%+([a-zA-Z])$") or repr:match("^([A-Z])$")
     if letter then
       local lower = letter:lower()
@@ -83,194 +271,34 @@ function M.func(key, env)
     end
   end
 
-  -- ============================================================
-  -- TAB: enter selection mode (when menu visible)
-  -- When no menu: falls through to key_binder YAML binding
-  -- which sends Shift+Right for next syllable
-  -- ============================================================
-  if key:repr() == "Tab" then
-    if context:has_menu() then
-      state.selection_mode = true
-      update_prompt(context, true)
-      return 1  -- kAccepted
-    end
-    return 2  -- kNoop: let key_binder handle (next syllable or pass through)
-  end
+  if context:get_option("ascii_mode") then return 2 end
 
   -- ============================================================
-  -- SELECTION MODE key handling
+  -- Select keys: pick the labelled candidate of the current page
   -- ============================================================
-  if not state.selection_mode then
-    return 2  -- kNoop: not in selection mode, pass through
-  end
-
-  local kc = key.keycode
-  local manual_mix = context:get_option("hanlo_manual")
-
-  -- Helper: commit candidate and track homophone
-  local function commit_candidate(cand)
-    local full_roman = context:get_option("full_romanization")
-    local input_len = #(context.input or "")
-    -- 全羅 mode: direct romanization commit only when the candidate covers
-    -- the whole input from its start. Mid-sentence selection (more input
-    -- precedes or follows) must confirm the hanzi into the composition so
-    -- the rest keeps composing (連打), same as 漢羅 mode.
-    if full_roman and data_mod and input_len > 0
-       and cand.start == 0 and cand._end and cand._end >= input_len then
-      if data_mod.commit_with_roman(env.engine, context, cand, state) then
-        context:clear()
-      else
-        -- No romanization extractable: keep the composition instead of
-        -- silently dropping the input.
-        context:confirm_current_selection()
-      end
-    elseif full_roman and data_mod then
-      -- 連打 (全羅): remember the picked word's romanization, then confirm
-      -- so the remaining input keeps composing. The buffer is prepended at
-      -- the final Space (phah_taibun_commit) or committed here when this
-      -- selection completes the whole input.
-      local picked = data_mod.extract_roman(cand, context, env.engine)
-      if picked then
-        state.roman_buffer = state.roman_buffer
-          and (state.roman_buffer .. " " .. picked) or picked
-      end
-      if picked and cand._end and cand._end >= input_len then
-        local roman = state.roman_buffer
-        state.roman_buffer = nil
-        if state.capitalize_next then
-          roman = data_mod.capitalize_first(roman)
-        end
-        env.engine:commit_text(roman)
-        state.capitalize_next = false
-        context:clear()
-      else
-        context:confirm_current_selection()
-      end
-    elseif manual_mix and data_mod then
-      -- 手動漢羅: asdf-confirmed words keep hanzi; a backslash-marked word
-      -- contributes its romanization (follows poj_mode via extract_roman).
-      -- Segments assemble left to right; Space outputs mix + hanzi rest.
-      local marked = state.mark_roman
-      state.mark_roman = nil
-      if marked then
-        data_mod.mix_append(state, #cand.text, marked, true)
-      else
-        data_mod.mix_append(state, #cand.text, cand.text, false)
-      end
-      if cand._end and cand._end >= input_len then
-        -- selection completes the sentence: commit the assembled mix now
-        local text = state.mix_output
-        state.mix_output, state.mix_bytes, state.mix_last_han = nil, 0, nil
-        if state.capitalize_next then
-          text = data_mod.capitalize_first(text)
-        end
-        env.engine:commit_text(text)
-        state.capitalize_next = false
-        context:clear()
-      else
-        context:confirm_current_selection()
-      end
-    else
-      context:confirm_current_selection()
-    end
-    -- Track for homophone
-    if data_mod and data_mod.utf8_len(cand.text) == 1 then
-      state.last_text = cand.text
-      state.last_code = data_mod.extract_raw_code(cand)
-    else
-      state.last_text = nil
-      state.last_code = nil
-    end
-    state.selection_mode = false
-  end
-
-  -- Space: confirm highlighted candidate
-  if kc == 0x20 then
-    local cand = context:get_selected_candidate()
-    if cand then
-      commit_candidate(cand)
-    end
-    state.selection_mode = false
-    return 1  -- kAccepted
-  end
-
-  -- Selection keys (asdf... only, NOT numbers — numbers are for tone input)
-  local sel_idx = SELECTION_KEYS[kc]
+  local sel_idx = #repr == 1 and select_index(env, context, repr)
   if sel_idx then
-    local comp = context.composition
-    if not comp:empty() then
-      local seg = comp:back()
-      local page = math.floor(seg.selected_index / env.page_size)
-      local abs_idx = page * env.page_size + sel_idx
-      seg.selected_index = abs_idx
-      local cand = context:get_selected_candidate()
-      if cand then
-        commit_candidate(cand)
-      end
-    end
-    state.selection_mode = false
-    return 1  -- kAccepted
+    select_nth(env, sel_idx)
+    return 1  -- kAccepted (also when the page lacks that candidate)
   end
 
-  -- Escape: exit selection mode, keep composition
-  if key:repr() == "Escape" then
-    state.selection_mode = false
-    update_prompt(context, false)
-    return 1  -- kAccepted
-  end
-
-  -- Enter: exit selection mode, pass to fluency_editor for commit_raw_input
-  if key:repr() == "Return" then
-    state.selection_mode = false
-    update_prompt(context, false)
-    return 2  -- kNoop
-  end
-
-  -- 手動漢羅: mark the highlighted candidate's span as romanization
-  if key:repr() == "backslash" and manual_mix and data_mod then
+  -- ============================================================
+  -- 手動漢羅: ↑↓ highlight a word, \ marks it as romanization
+  -- ============================================================
+  if repr == "backslash" and context:get_option("hanlo_manual") and data_mod
+     and context:has_menu() and not is_special_input(context.input or "") then
     local cand = context:get_selected_candidate()
     local roman = cand and data_mod.extract_roman(cand, context, env.engine)
     if roman then
       state.mark_roman = roman
-      commit_candidate(cand)
-      update_prompt(context, false)
-      return 1  -- kAccepted
+      commit_candidate(env.engine, state, cand)
     end
-    return 1  -- kAccepted: no romanization for this candidate; ignore
+    return 1  -- kAccepted (no romanization for this candidate: ignore)
   end
 
-  -- Brackets [ ] and backslash \: exit selection mode, pass to downstream
-  if key:repr() == "bracketleft" or key:repr() == "bracketright"
-     or key:repr() == "backslash" then
-    state.selection_mode = false
-    update_prompt(context, false)
-    return 2  -- kNoop
-  end
-
-  -- Navigation keys: pass through (don't exit selection mode)
-  if key:repr() == "Up" or key:repr() == "Down"
-     or key:repr() == "Page_Up" or key:repr() == "Page_Down" then
-    return 2  -- kNoop: let selector/navigator handle
-  end
-
-  -- Number keys 0-9: exit selection mode, let speller handle as tone input
-  if kc >= 0x30 and kc <= 0x39 then
-    state.selection_mode = false
-    update_prompt(context, false)
-    return 2  -- kNoop: pass to speller for tone number
-  end
-
-  -- Any other letter: exit selection mode, let speller handle
-  if kc >= 0x61 and kc <= 0x7a then  -- a-z
-    state.selection_mode = false
-    update_prompt(context, false)
-    return 2  -- kNoop
-  end
-
-  -- All other keys: exit selection mode, pass through
-  state.selection_mode = false
-  update_prompt(context, false)
   return 2  -- kNoop
 end
+
+M.commit_candidate = commit_candidate
 
 return M

@@ -16,14 +16,15 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// 拍台文 fork 版號：gradle.properties 的 taigiVersion（x.y.z，與 git tag vX.Y.Z 一致）。
+// 拍台文 fork 版號：gradle.properties 的 taigiVersion（x.y.z 或 x.y.z-beta.N，與 git tag vX.Y.Z… 一致）。
+// beta 與同號正式版共用 versionCode（後綴只進 versionName）；beta 標 prerelease（release-ci）。
 // versionCode 必須逐版遞增，Android 才能覆蓋升級（Obtainium 亦依此判斷）；
 // 1_00_000_000 起跳，保證大於上游沿用的 20260901。
 val taigiVersion: String = providers.gradleProperty("taigiVersion").get()
 val taigiVersionCode: Int =
-    Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(taigiVersion)?.destructured?.let { (major, minor, patch) ->
+    Regex("""(\d+)\.(\d+)\.(\d+)(?:-[0-9A-Za-z.]+)?""").matchEntire(taigiVersion)?.destructured?.let { (major, minor, patch) ->
         100_000_000 + major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
-    } ?: error("taigiVersion must be x.y.z, got '$taigiVersion'")
+    } ?: error("taigiVersion must be x.y.z or x.y.z-suffix, got '$taigiVersion'")
 
 android {
     namespace = "com.osfans.trime"

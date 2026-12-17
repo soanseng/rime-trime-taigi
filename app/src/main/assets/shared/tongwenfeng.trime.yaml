@@ -5,7 +5,7 @@
 # Trime custom style settings
 # encoding: utf-8
 
-config_version: "3.0-ptaibun8"
+config_version: "3.0-ptaibun10"
 name: 寫台文·精簡      #方案名称
 author: 风花絮        #作者信息
 
@@ -4009,25 +4009,27 @@ preset_keyboards:
     name: 寫台文
     ascii_mode: 0
     width: 10
-    height: 44
+    height: 48
     lock: false
     keys:
-    - click: Taigi_Tab
-      width: 14
     - click: Taigi_Roman
-      width: 10
+      width: 25
     - click: Page_Up
-      width: 12
+      width: 25
     - click: Page_Down
-      width: 12
+      width: 25
+    - click: BackToPreviousSyllable
+      width: 25
     - click: Taigi_Poj
-      width: 16
+      width: 20
     - click: Taigi_Hanlo
-      width: 16
+      width: 20
+    - click: Taigi_Manual
+      width: 20
     - click: Taigi_Menu
-      width: 10
+      width: 20
     - click: Taigi_Back
-      width: 10
+      width: 20
   phah_taibun:
     name: 寫台文26鍵
     ascii_mode: 0
@@ -4120,9 +4122,10 @@ preset_keyboards:
     - click: m
       long_click: "'"
     - click: BackSpace
-      swipe_left: Escape
+      swipe_left: BackToPreviousSyllable
+      swipe_up: Escape
       width: 15
-    - click: Mode_switch
+    - click: Taigi_Mode
       long_click: Taigi_Panel
       width: 15
     - click: Keyboard_symbols
@@ -4136,7 +4139,7 @@ preset_keyboards:
     - click: /
       long_click: '?'
     - click: Return
-      composing: Return1
+      composing: Taigi_Return
       long_click: CommitComment
       width: 15
   phah_taibun_telex:
@@ -4231,9 +4234,10 @@ preset_keyboards:
     - click: m
       long_click: "'"
     - click: BackSpace
-      swipe_left: Escape
+      swipe_left: BackToPreviousSyllable
+      swipe_up: Escape
       width: 15
-    - click: Mode_switch
+    - click: Taigi_Mode
       long_click: Taigi_Panel
       width: 15
     - click: Keyboard_symbols
@@ -4247,7 +4251,7 @@ preset_keyboards:
     - click: /
       long_click: '?'
     - click: Return
-      composing: Return1
+      composing: Taigi_Return
       long_click: CommitComment
       width: 15
 preset_keys:
@@ -4519,9 +4523,13 @@ preset_keys:
   标点: {text: '{Escape}/bd', label: 標點, functional: false}
   偏旁: {text: '{Escape}/pp', label: 偏旁, functional: false}
   竖标点: {text: '{Escape}/bdz', label: 豎標, functional: false}
-  Taigi_Tab:
-    label: 選字
-    send: Tab
+  Taigi_Mode:
+    toggle: ascii_mode
+    functional: false
+    send: SWITCH_CHARSET
+    states:
+    - 台文
+    - 西文
   Taigi_Roman:
     label: 羅
     send: backslash
@@ -4539,6 +4547,18 @@ preset_keys:
     states:
     - 漢羅
     - 全羅
+  Taigi_Manual:
+    label: 手動漢羅
+    send: SWITCH_CHARSET
+    toggle: hanlo_manual
+    states:
+    - 自動漢羅
+    - 手動漢羅
+  Taigi_Return:
+    label: 羅馬字
+    preview: ↩
+    functional: false
+    send: Return
   Taigi_Menu:
     label: 方案
     send: MENU

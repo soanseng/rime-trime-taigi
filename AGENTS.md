@@ -7,7 +7,7 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 
 - `origin` = `soanseng/rime-trime-taigi`（發布用）
 - `upstream` = `osfans/trime`（default branch `develop`）
-- 我們的版號 `v0.1.x`；上游 base 目前 `v3.3.13`（2026-11 merge `v3.3.13`；舊 merge-base `e09ac711`）
+- 我們的版號 `v1.x`（1.0.0 起；之前 `v0.1.x`）；上游 base 目前 `v3.3.13`（2026-11 merge `v3.3.13`；舊 merge-base `e09ac711`）
 - 本 repo 在 GitHub 是 `fork:false`：**沒有**原生「forked from」橫幅，跨 repo compare/PR 已實測 404 — 血緣證明靠 README 聲明＋完整 git 歷史，**勿依賴 GitHub fork network 功能**（compare、跨 repo PR、fork 同步皆不可用）
 
 ## 常態工作樹狀態（判讀，勿誤殺）
@@ -38,7 +38,7 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 10. **commit 全部**（merge、衝突解法、同步後的 assets）
 11. 同步文檔基準：README「分支自 … v3.3.12」字樣與 repo description 改成新 base：
     `gh api -X PATCH repos/soanseng/rime-trime-taigi -f description='…' -f homepage='https://taigi.anatomind.com'`
-12. 把 `gradle.properties` 的 `taigiVersion` 改成 `0.1.<n>` 並 commit，再 `git tag v0.1.<n> && git push origin main v0.1.<n>` — **禁用 `--tags`**：步驟 2 的 `fetch upstream --tags` 會把上游 `v3.3.x`／`nightly` 帶進本機，`--tags` 會把它們全推上 origin 污染 tag 列表 → GitHub 開 Release（notes 註明對應上游 base）
+12. 把 `gradle.properties` 的 `taigiVersion` 改成 `1.<m>.<n>` 並 commit，再 `git tag v1.<m>.<n> && git push origin main v1.<m>.<n>` — **禁用 `--tags`**：步驟 2 的 `fetch upstream --tags` 會把上游 `v3.3.x`／`nightly` 帶進本機，`--tags` 會把它們全推上 origin 污染 tag 列表 → GitHub 開 Release（notes 註明對應上游 base）
 
 ## 衝突熱點
 
@@ -56,6 +56,6 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 - 台語資產全部由 `sync_taigi_assets.sh` 從 rime-phah-taibun 產出 — 上游 merge 後**必重跑**，並 commit 其輸出（含 `taigi-assets.lock`）
 - 發版前先 `make check-taigi-sync`：拍台文 repo 自上次同步後若有 schema／lua／opencc／打包相關 commit，會列出並失敗 → 先重跑同步
 - tag 前置條件：`git status` 乾淨（僅容忍已知 `liolib.c` 髒污）＋ 實機煙霧通過
-- 版本各自獨立：上游 `v3.3.x`、本 repo `v0.1.x`（`taigiVersion`＝tag，`versionCode`＝200000000＋major×10000000＋minor×100000＋patch×100＋stage（alpha.N＝N、beta.N＝40＋N、rc.N＝80＋N、正式＝99；見 app/build.gradle.kts），必須遞增；beta tag 寫 `v0.1.<n>-beta.<k>`）；release notes 記錄對應 base
+- 版本各自獨立：上游 `v3.3.x`、本 repo `v1.x`（`taigiVersion`＝tag，`versionCode`＝200000000＋major×10000000＋minor×100000＋patch×100＋stage（alpha.N＝N、beta.N＝40＋N、rc.N＝80＋N、正式＝99；見 app/build.gradle.kts），必須遞增；beta tag 寫 `v1.<m>.<n>-beta.<k>`）；release notes 記錄對應 base
 - `CHANGELOG.md` 頂端「拍台文 fork」段每版補一條
 - Release CI 前提（2026-10-02 驗證）：repo 需設 4 個 secrets — `SIGNING_KEY`（release keystore 檔案 `base64 -w0`）、`KEY_STORE_PASSWORD`、`ALIAS`、`KEY_PASSWORD`；缺任一則 `packageRelease` 讀不到 store 而失敗。`release-ci.yml` 需 `permissions: contents: write`，否則 `GITHUB_TOKEN` 建 Release 得 `403 Resource not accessible by integration`。Signer 必須與既有 APK 一致（`apksigner verify --print-certs` SHA-256 比對），換 key 會斷升級

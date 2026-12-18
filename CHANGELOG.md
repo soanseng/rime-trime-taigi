@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.0.0
+
+- 正式版：APK 版號對齊寫台文 1.0（內附輸入方案寫台文 1.0.1，同步 `1ef1d21`）；上游 base 仍是 Trime v3.3.13
+- feat(assets): 推薦標記照整詞判斷、全羅揀部份候選袂吞字、Telex 補 iann/uann、輕聲變體照聲調、使用者詞典學習佮 Tab 逐音節徙、`?` 萬用佮 `;` 查字用選字鍵揀、日期照 POJ 模式
+- feat(assets): 內附預測下一个詞資料 `phah_taibun_predict.db`、六个特殊輸入 translator 合做 `phah_taibun_menus`（逐鍵較緊）
+
 ### v0.1.12
 
 - feat(assets): 同步寫台文 9e14f71——選字免切模式、Telex 越南式改調／還原、退格後英文還原修正、文法虛詞選字、900 例句入聲詞頻、台語詞 → Emoji；面板提掉選字鍵（`preset_keys` 113→115）；上游 base 仍是 Trime v3.3.13

@@ -4,7 +4,7 @@
 schema:
   schema_id: phah_taibun
   name: "寫台文(台)"
-  version: "0.21.0"
+  version: "1.0.1"
   author:
     - "寫台文開發團隊"
   dependencies:
@@ -29,6 +29,9 @@ switches:
   - name: emoji_conversion
     reset: 1
     states: [ "🈚︎", "🈶︎" ]
+  - name: prediction
+    reset: 1
+    states: [ 關閉預測, 開啟預測 ]
 
 ascii_composer:
   switch_key:
@@ -41,6 +44,7 @@ engine:
     - lua_processor@*phah_taibun_input
     - ascii_composer
     - recognizer
+    - predictor
     - key_binder
     - speller
     - lua_processor@*phah_taibun_commit
@@ -55,17 +59,13 @@ engine:
     - punct_segmentor
     - fallback_segmentor
   translators:
+    - predict_translator
     - echo_translator
     - punct_translator
     - script_translator
     - reverse_lookup_translator
     - table_translator@custom_phrase
-    - lua_translator@*phah_taibun_help
-    - lua_translator@*phah_taibun_date
-    - lua_translator@*phah_taibun_symbols
-    - lua_translator@*phah_taibun_emoji_menu
-    - lua_translator@*phah_taibun_wildcard
-    - lua_translator@*phah_taibun_phrase
+    - lua_translator@*phah_taibun_menus  # 按鍵說明、日期、符號、Emoji 目錄、萬用查字、造詞（合一个，見該檔）
   filters:
     - lua_filter@*phah_taibun_lighttone
     - lua_filter@*phah_taibun_toneless
@@ -73,7 +73,6 @@ engine:
     - lua_filter@*phah_taibun_filter
     - lua_filter@*phah_taibun_lookup
     - lua_filter@*phah_taibun_recommend
-    - lua_filter@*phah_taibun_synonym
     - lua_filter@*phah_taibun_learn
     - lua_filter@*phah_taibun_long_word
     - lua_filter@*phah_taibun_homograph
@@ -107,19 +106,20 @@ speller:
     - derive/oo/ou/
 
     # === POJ 無調拼式（與 TL 無調輸入對齊） ===
-    # 單規則直接自原碼 derive「無調 POJ」。ts/ch 家族免調 POJ 輸入若只能
+    # 單規則直接自原碼 abbrev「無調 POJ」：和 TL 無調一樣扣可信度（國教院基準：
+    # derive 免扣，chiong 會切成 chio+ng）；單規則是為了免扣兩擺。ts/ch 家族免調 POJ 輸入若只能
     # 靠兩層規則組合，會被可行的雙音節切分壓過（chhia→chhi a、chat→cha t）。
-    - derive/^ts([a-z]*)ua([a-z]*)[1-9]$/ch$1oa$2/
-    - derive/^ts([a-z]*)ue([a-z]*)[1-9]$/ch$1oe$2/
-    - derive/^ts([a-z]*)ing[1-9]$/ch$1eng/
-    - derive/^ts([a-z]*)ik[1-9]$/ch$1ek/
-    - derive/^ts([a-z]*)oo([a-z]*)[1-9]$/ch$1ou$2/
-    - derive/^ts([a-z]+)[1-9]$/ch$1/
-    - derive/^([a-z]*)ing[1-9]$/$1eng/
-    - derive/^([a-z]*)ik[1-9]$/$1ek/
-    - derive/^([a-z]*)ua([a-z]*)[1-9]$/$1oa$2/
-    - derive/^([a-z]*)ue([a-z]*)[1-9]$/$1oe$2/
-    - derive/^([a-z]*)oo([a-z]*)[1-9]$/$1ou$2/
+    - abbrev/^ts([a-z]*)ua([a-z]*)[1-9]$/ch$1oa$2/
+    - abbrev/^ts([a-z]*)ue([a-z]*)[1-9]$/ch$1oe$2/
+    - abbrev/^ts([a-z]*)ing[1-9]$/ch$1eng/
+    - abbrev/^ts([a-z]*)ik[1-9]$/ch$1ek/
+    - abbrev/^ts([a-z]*)oo([a-z]*)[1-9]$/ch$1ou$2/
+    - abbrev/^ts([a-z]+)[1-9]$/ch$1/
+    - abbrev/^([a-z]*)ing[1-9]$/$1eng/
+    - abbrev/^([a-z]*)ik[1-9]$/$1ek/
+    - abbrev/^([a-z]*)ua([a-z]*)[1-9]$/$1oa$2/
+    - abbrev/^([a-z]*)ue([a-z]*)[1-9]$/$1oe$2/
+    - abbrev/^([a-z]*)oo([a-z]*)[1-9]$/$1ou$2/
 
     # === 進一步模糊 ===
     # 泉腔等來源可能以 l 對應 j；這是腔口模糊，不是 POJ/TL 差異
@@ -146,6 +146,15 @@ translator:
   max_homophones: 7
   comment_format:
     - "xform/^(.*)$/ [$1]/"
+
+# 預測下一个詞（librime-predict）：送出一个詞了後，列出語料內底按呢後壁接的詞。
+# phah_taibun_predict.db 由 scripts/build_predict.py 對仝一批語料產生（二進位，免手改）。
+# 無 predict 外掛的平台（Debian 無出這个套件）照常會使，干焦無預測。
+# max_iterations 1：選著預測的詞了後袂閣連續預測，免得一直跳。
+predictor:
+  db: phah_taibun_predict.db
+  max_candidates: 5
+  max_iterations: 1
 
 # 組句搭配表（librime-octagram）：phah_taibun.gram 由 scripts/build_grammar.py 對
 # 漢字＋羅馬字對齊的語料統計（iCorpus、國教院、教典例句、課本、NMTL、楊允言…）。
@@ -261,6 +270,9 @@ key_binder:
     - { when: composing, accept: Shift+Tab, send: Shift+Left }
     # 翻頁：`]`／`[` 在任何選單即翻頁（含詞典候選第 1 頁、`e emoji、`NN 符號）；
     # 以詞定字已移除，[ ] 不再被攔截。
+    # 預測選單（librime-predict）佇輸入是空的時猶開著：這時 [ ] 是打「」，毋是翻頁。
+    - { when: predicting, accept: bracketleft, send: bracketleft }
+    - { when: predicting, accept: bracketright, send: bracketright }
     - { when: has_menu, accept: bracketleft, send: Page_Up }
     - { when: has_menu, accept: bracketright, send: Page_Down }
     # 逐字標點（移植 rime-liur）：選單開啟時 `,` `.` 維持標點鍵，不翻頁。
@@ -284,6 +296,8 @@ recognizer:
     symbols: "^`(e[1-9]?|[0-9]{0,2})`?$"   # ` 開啟目錄; `NN 直達分類 (尾端 ` 容錯)
     wildcard: "^[a-z]*\\?[a-z0-9]*$"
     phrase: "^;[a-z0-9]*$"
+    # 預設 email 規則會共「詞＋@」變做原文（tsiah8png7@ → 原樣）；台文輸入毋需要
+    email: "(?!)"
 
 # 單按 Shift 切 台文/ABC（false 關閉）；Ctrl+Shift+P/L/M 組字中切 POJ／全羅／手動漢羅
 phah_taibun_input:
@@ -309,15 +323,6 @@ emoji_conversion:
   option_name: emoji_conversion
   tips: none
   inherit_comment: false
-
-melt_eng:
-  dictionary: melt_eng
-  enable_sentence: false
-  enable_user_dict: false
-  enable_completion: true
-  initial_quality: 0.5
-  comment_format:
-    - xform/.*//
 
 phah_taibun_reverse_lookup:
   tags: [ reverse_lookup ]

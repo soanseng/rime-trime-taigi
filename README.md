@@ -52,7 +52,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 ## 下載
 
-到 [Releases](https://github.com/soanseng/rime-trime-taigi/releases) 下載最新 APK（v0.1.3+）。
+到 [Releases](https://github.com/soanseng/rime-trime-taigi/releases) 下載最新 APK（v1.0.0 以後）。
 
 ## 從源碼建置
 

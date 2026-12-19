@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.0.3
+
+- feat(assets): 同步寫台文 1.0.4（`db1f097`）——全羅整句只佇詞內連字號、詞間空白（詞界看語料人工分詞佮教典、學科術語、地名等連字號詞；使用者拍的 `-` 保留，輕聲 `--` 黏前一詞）；上游 base 仍是 Trime v3.3.13
+
 ### v1.0.2
 
 - feat(assets): 同步寫台文 1.0.3（`f46b93e`）——修 Lua 5.5 for 迴圈變數唯讀致 `phah_taibun_data` 載入失敗（全羅、POJ、LKK 漢羅攏失效）；自動漢羅第一候選照 LKK、第二候選規句漢字；上游 base 仍是 Trime v3.3.13

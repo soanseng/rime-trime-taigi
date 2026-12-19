@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.0.1
+
+- feat(assets): 同步寫台文 1.0.2（`18dbcb0`）——LKK 漢羅第一：自動漢羅連拍規句嘛照 LKK 寫羅馬字（`gua beh khi tshit tho` →「我beh去tshit-thô」、`sin e tsheh` →「新ê冊」），教典詞（毋免、會曉）毋拆；上游 base 仍是 Trime v3.3.13
+
 ### v1.0.0
 
 - 正式版：APK 版號對齊寫台文 1.0（內附輸入方案寫台文 1.0.1，同步 `1ef1d21`）；上游 base 仍是 Trime v3.3.13

@@ -66,6 +66,11 @@ class EnglishInputController(override val di: DI) :
     private var glided = false
     private var pendingPoint: Pt? = null
 
+    private val rimeAlternatives = GlideAlternatives()
+
+    /** Spellings of the latest Rime swipe, shown ahead of Rime's candidates; the first is already typed. */
+    val glideAlternatives: List<String> get() = rimeAlternatives.items
+
     private var cachedKeyboard: Keyboard? = null
 
     /** Every key of the current keyboard the swipe recognizer knows: letters, digits and `,.;/-`. */
@@ -200,6 +205,7 @@ class EnglishInputController(override val di: DI) :
 
     /** Returns true when the key was consumed; false lets it continue to Rime. */
     fun handleKey(code: Int, meta: Int): Boolean {
+        rimeAlternatives.clear()
         val point = pendingPoint
         pendingPoint = null
         if (!isActive()) {
@@ -256,6 +262,24 @@ class EnglishInputController(override val di: DI) :
         return true
     }
 
+    /**
+     * Picks a swipe alternative shown ahead of Rime's candidates: the Rime composition is replaced
+     * by that spelling. Returns false when [index] is not an alternative.
+     */
+    fun pickGlideAlternative(index: Int): Boolean {
+        if (index !in rimeAlternatives.items.indices) return false
+        rimeAlternatives.pick(index)?.let { spelling ->
+            service.postRimeJob {
+                clearComposition()
+                simulateKeySequence(spelling)
+            }
+        }
+        return true
+    }
+
+    /** Called with every candidate count Rime reports, to retire alternatives of an ended composition. */
+    fun onRimeCandidates(count: Int) = rimeAlternatives.onRimeCandidates(count)
+
     /** Takes a finished swipe path; the best word becomes the composing text. */
     fun commitGlide(path: List<Pt>) {
         rimeGlideDecoder()?.let {
@@ -263,7 +287,7 @@ class EnglishInputController(override val di: DI) :
             return
         }
         val eng = engine ?: return
-        val words = eng.glide.decode(path, letterKeys(), MAX_SUGGESTIONS).map { it.word }
+        val words = eng.glide.decode(path, letterKeys(), GlideAlternatives.MAX).map { it.word }
         if (words.isEmpty()) return
         if (typed.isNotEmpty()) commit(trailingSpace = true)
         val shifted = KeyboardWindow.currentKeyboard.isOnlyShiftOn
@@ -275,7 +299,12 @@ class EnglishInputController(override val di: DI) :
 
     /** The best spelling is typed into Rime, which then offers its own candidates for it. */
     private fun commitRimeGlide(decoder: GlideDecoder, path: List<Pt>) {
-        val spelling = decoder.decode(path, glideKeys(), 1).firstOrNull()?.word ?: return
+        val spellings = decoder.decode(path, glideKeys(), GlideAlternatives.MAX).map { it.word }
+        val spelling = spellings.firstOrNull() ?: run {
+            rimeAlternatives.clear()
+            return
+        }
+        rimeAlternatives.set(spellings)
         service.postRimeJob { simulateKeySequence(spelling) }
     }
 
@@ -347,6 +376,7 @@ class EnglishInputController(override val di: DI) :
     }
 
     override fun onStartInput(info: android.view.inputmethod.EditorInfo) {
+        rimeAlternatives.clear()
         typed.setLength(0)
         points.clear()
         suggestions = emptyList()

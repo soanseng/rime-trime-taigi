@@ -13,6 +13,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.flexbox.FlexboxLayoutManager
 import com.osfans.trime.R
+import com.osfans.trime.core.CandidateProto
 import com.osfans.trime.core.Candidates
 import com.osfans.trime.daemon.RimeSession
 import com.osfans.trime.daemon.launchOnReady
@@ -80,12 +81,16 @@ class CompactCandidateDelegate(override val di: DI) :
 
     val unrolledCandidateOffset = _unrolledCandidateOffset.asSharedFlow()
 
+    /** Swipe alternatives currently shown ahead of Rime's candidates. */
+    private var alternativeCount = 0
+
     fun refreshUnrolled(childCount: Int) {
-        _unrolledCandidateOffset.tryEmit(childCount)
+        val rimeChildren = max(childCount - alternativeCount, 0)
+        _unrolledCandidateOffset.tryEmit(rimeChildren)
         bar.unrollButtonStateMachine.push(
             UnrollButtonStateMachine.TransitionEvent.UnrolledCandidatesUpdated,
             UnrollButtonStateMachine.BooleanKey.UnrolledCandidatesEmpty to
-                (adapter.total == childCount),
+                (adapter.total - alternativeCount == rimeChildren),
         )
     }
 
@@ -98,11 +103,18 @@ class CompactCandidateDelegate(override val di: DI) :
     val adapter by lazy {
         CompactCandidateViewAdapter(scope).apply {
             setOnItemClickListener { _, _, position ->
-                if (english.pick(position)) return@setOnItemClickListener
-                rime.launchOnReady { it.selectCandidate(position, global = true) }
+                if (position < alternativeCount) {
+                    english.pickGlideAlternative(position)
+                    return@setOnItemClickListener
+                }
+                val rimePosition = position - alternativeCount
+                if (english.pick(rimePosition)) return@setOnItemClickListener
+                rime.launchOnReady { it.selectCandidate(rimePosition, global = true) }
             }
             setOnItemLongClickListener { _, view, position ->
-                inputView.showCandidateActionMenu(position, items[position].text, view, global = true)
+                if (position < alternativeCount) return@setOnItemLongClickListener true
+                val rimePosition = position - alternativeCount
+                inputView.showCandidateActionMenu(rimePosition, items[position].text, view, global = true)
                 true
             }
         }
@@ -177,7 +189,17 @@ class CompactCandidateDelegate(override val di: DI) :
     }
 
     override fun onCandidateListUpdate(data: Candidates.Bulk) {
-        val (total, highlighted, candidates) = data
+        val (rimeTotal, rimeHighlighted, rimeCandidates) = data
+        english.onRimeCandidates(rimeCandidates.size)
+        val alternatives = english.glideAlternatives
+        alternativeCount = alternatives.size
+        val candidates = if (alternatives.isEmpty()) {
+            rimeCandidates
+        } else {
+            Array(alternatives.size) { CandidateProto(alternatives[it], "", "") } + rimeCandidates
+        }
+        val total = rimeTotal + alternativeCount
+        val highlighted = if (rimeHighlighted >= 0) rimeHighlighted + alternativeCount else rimeHighlighted
 
         val maxSpanCount = maxSpanCountPref.getValue()
 

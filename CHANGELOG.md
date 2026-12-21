@@ -9,6 +9,7 @@ All notable changes to this project will be documented in this file.
 ### v1.1.1
 
 - fix(glide): 滑動輸入閣補軌跡——滑的時陣畫出手指路線，頂懸顯示遐經過的字母，放手後淡出；先前干焦有辨識，完全看無滑佇佗
+- fix(glide): 注音滑動時，頂懸顯示注音符號（毋是鍵碼）；字母傷濟超過鍵盤闊度就干焦留上新的，頭前加省略號
 - 上游 base 仍是 Trime v3.3.13
 
 ### v1.1.0

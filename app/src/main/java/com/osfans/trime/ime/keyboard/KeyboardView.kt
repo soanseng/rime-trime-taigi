@@ -5,9 +5,14 @@
 
 package com.osfans.trime.ime.keyboard
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.core.view.children
@@ -94,11 +99,83 @@ class KeyboardView(
     private var glideTracking = false
     private var gliding = false
 
+    /** Letters passed over so far, consecutive repeats collapsed; shown while swiping. */
+    private val glideLabel = StringBuilder()
+
+    private val density = resources.displayMetrics.density
+    private val trailPath = Path()
+    private val trailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 6f * density
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = TRAIL_COLOR
+    }
+    private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = 22f * density
+        color = Color.WHITE
+        textAlign = Paint.Align.CENTER
+    }
+    private val labelBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = LABEL_BG_COLOR }
+    private val labelRect = RectF()
+
+    /** The finished swipe, kept briefly so the trail fades out instead of vanishing. */
+    private var fadePoints: List<Pt> = emptyList()
+    private var fadeLabel = ""
+    private var fadeAlpha = 0f
+    private val fadeAnimator = ValueAnimator.ofFloat(1f, 0f).apply {
+        duration = TRAIL_FADE_MS
+        addUpdateListener {
+            fadeAlpha = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
     private fun resetGlide() {
         glidePath.clear()
         glideKeys.clear()
+        glideLabel.setLength(0)
         glideTracking = false
         gliding = false
+    }
+
+    private fun trackLetter(p: Pt) {
+        letterAt(p, english.glideKeys())?.let {
+            glideKeys.add(it)
+            if (glideLabel.lastOrNull() != it) glideLabel.append(it)
+        }
+    }
+
+    private fun finishTrail() {
+        fadePoints = glidePath.toList()
+        fadeLabel = glideLabel.toString()
+        fadeAnimator.cancel()
+        fadeAnimator.start()
+    }
+
+    private fun drawTrail(canvas: Canvas, points: List<Pt>, label: String, alpha: Float) {
+        if (points.size < 2) return
+        canvas.save()
+        canvas.translate(paddingLeft.toFloat(), paddingTop.toFloat())
+        trailPath.rewind()
+        trailPath.moveTo(points[0].x, points[0].y)
+        for (i in 1 until points.size) trailPath.lineTo(points[i].x, points[i].y)
+        trailPaint.alpha = (alpha * (TRAIL_COLOR ushr 24)).toInt()
+        canvas.drawPath(trailPath, trailPaint)
+        if (label.isNotEmpty()) {
+            val head = points.last()
+            val halfW = labelPaint.measureText(label) / 2 + 12f * density
+            val halfH = 22f * density
+            // above the fingertip so the finger does not hide it, kept inside the keyboard
+            val cx = head.x.coerceIn(halfW, (width - paddingLeft - paddingRight - halfW).coerceAtLeast(halfW))
+            val cy = (head.y - 64f * density).coerceAtLeast(halfH)
+            labelRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+            labelBgPaint.alpha = (alpha * (LABEL_BG_COLOR ushr 24)).toInt()
+            labelPaint.alpha = (alpha * 255).toInt()
+            canvas.drawRoundRect(labelRect, halfH, halfH, labelBgPaint)
+            canvas.drawText(label, cx, cy - (labelPaint.ascent() + labelPaint.descent()) / 2, labelPaint)
+        }
+        canvas.restore()
     }
 
     private fun MotionEvent.toKeyboardPt() = Pt(x - paddingLeft, y - paddingTop)
@@ -115,12 +192,14 @@ class KeyboardView(
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 resetGlide()
+                fadeAnimator.cancel()
+                fadeAlpha = 0f
                 if (english.canGlide()) {
                     val p = ev.toKeyboardPt()
-                    letterAt(p, english.glideKeys())?.let {
+                    if (letterAt(p, english.glideKeys()) != null) {
                         glideTracking = true
                         glidePath.add(p)
-                        glideKeys.add(it)
+                        trackLetter(p)
                     }
                 }
             }
@@ -128,8 +207,11 @@ class KeyboardView(
             MotionEvent.ACTION_MOVE -> if (glideTracking && !gliding) {
                 val p = ev.toKeyboardPt()
                 glidePath.add(p)
-                letterAt(p, english.glideKeys())?.let { glideKeys.add(it) }
-                if (glideKeys.size >= GLIDE_MIN_LETTERS) gliding = true
+                trackLetter(p)
+                if (glideKeys.size >= GLIDE_MIN_LETTERS) {
+                    gliding = true
+                    invalidate()
+                }
             }
 
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (!gliding) resetGlide()
@@ -140,21 +222,35 @@ class KeyboardView(
     override fun onTouchEvent(ev: MotionEvent): Boolean {
         if (!gliding) return super.onTouchEvent(ev)
         when (ev.actionMasked) {
-            MotionEvent.ACTION_MOVE -> glidePath.add(ev.toKeyboardPt())
+            MotionEvent.ACTION_MOVE -> {
+                val p = ev.toKeyboardPt()
+                glidePath.add(p)
+                trackLetter(p)
+                invalidate()
+            }
 
             MotionEvent.ACTION_UP -> {
                 glidePath.add(ev.toKeyboardPt())
                 english.commitGlide(glidePath.toList())
+                finishTrail()
                 resetGlide()
             }
 
-            MotionEvent.ACTION_CANCEL -> resetGlide()
+            MotionEvent.ACTION_CANCEL -> {
+                resetGlide()
+                invalidate()
+            }
         }
         return true
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        if (gliding) {
+            drawTrail(canvas, glidePath, glideLabel.toString(), 1f)
+        } else if (fadeAnimator.isRunning) {
+            drawTrail(canvas, fadePoints, fadeLabel, fadeAlpha)
+        }
     }
 
     fun invalidateAllKeys() {
@@ -174,5 +270,8 @@ class KeyboardView(
 
     private companion object {
         const val GLIDE_MIN_LETTERS = 3
+        const val TRAIL_COLOR = 0xCC2F80ED.toInt()
+        const val LABEL_BG_COLOR = 0xE6303030.toInt()
+        const val TRAIL_FADE_MS = 350L
     }
 }

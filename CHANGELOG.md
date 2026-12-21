@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.1.1
+
+- fix(glide): 滑動輸入閣補軌跡——滑的時陣畫出手指路線，頂懸顯示遐經過的字母，放手後淡出；先前干焦有辨識，完全看無滑佇佗
+- 上游 base 仍是 Trime v3.3.13
+
 ### v1.1.0
 
 - feat(english): ASCII 模式英文自動校正（依觸控落點＋詞頻）、候選列建議、滑動輸入；內附 5 萬字詞表（SymSpell，MIT）；設定「英文自動校正與滑動輸入」

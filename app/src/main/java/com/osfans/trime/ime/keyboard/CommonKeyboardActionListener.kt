@@ -23,6 +23,7 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.ThemeManager
 import com.osfans.trime.data.theme.model.LiquidKeyboard
 import com.osfans.trime.ime.clipboard.ClipboardWindow
+import com.osfans.trime.ime.english.EnglishInputController
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.dialog.EnabledSchemaPickerDialog
 import com.osfans.trime.ime.switches.SwitchOptionWindow
@@ -54,6 +55,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
     private val rime: RimeSession by instance()
     private val windowManager: BoardWindowManager by instance()
     private val keyboardWindow: KeyboardWindow by instance()
+    private val english: EnglishInputController by instance()
     private val liquidWindow: LiquidWindow by instance()
 
     private val prefs = AppPrefs.defaultInstance()
@@ -117,6 +119,8 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                     keyPressSpeak(keyEventCode)
                 }
             }
+
+            override fun onTouchPoint(x: Float, y: Float) = english.onTouchPoint(x, y)
 
             override fun onAction(action: KeyAction) {
                 val text = action.getText(KeyboardWindow.currentKeyboard)
@@ -393,6 +397,7 @@ class CommonKeyboardActionListener(override val di: DI) : DIAware {
                 } else {
                     metaState
                 }
+                if (english.handleKey(keyEventCode, m)) return
                 val modifiers = KeyModifiers.fromMetaState(m).modifiers
                 service.postRimeJob {
                     if (service.hookKeyboard(keyEventCode, m)) {

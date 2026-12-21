@@ -22,8 +22,10 @@ import kotlin.math.floor
 open class GestureFrame(context: Context) : FrameLayout(context) {
 
     private var touchId = 0
-    private var startX = 0f
-    private var startY = 0f
+    var startX = 0f
+        private set
+    var startY = 0f
+        private set
     private var lastX = 0f
     private var startTime = 0L
 

@@ -31,6 +31,7 @@ import com.osfans.trime.ime.broadcast.InputBroadcaster
 import com.osfans.trime.ime.candidates.compact.CompactCandidateDelegate
 import com.osfans.trime.ime.candidates.popup.PopupCandidatesMode
 import com.osfans.trime.ime.composition.PreeditDelegate
+import com.osfans.trime.ime.english.EnglishInputController
 import com.osfans.trime.ime.keyboard.CommonKeyboardActionListener
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
 import com.osfans.trime.ime.keyboard.KeyboardWindow
@@ -112,6 +113,7 @@ class InputView(
         bindSingleton { PopupDelegate(di) }
         bindSingleton { EnterKeyDisplayDelegate(di) }
         bindSingleton { PreeditDelegate(di) }
+        bindSingleton { EnglishInputController(di) }
         bindSingleton { CommonKeyboardActionListener(di) }
         bindSingleton { BoardWindowManager(di) }
         bindSingleton { InputBarDelegate(di) }

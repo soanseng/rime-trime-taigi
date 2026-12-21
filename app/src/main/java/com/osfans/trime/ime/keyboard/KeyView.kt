@@ -204,6 +204,9 @@ class KeyView(
             return
         }
 
+        if (behavior == KeyBehavior.CLICK) {
+            keyboardActionListener.onTouchPoint(translationX + startX, translationY + startY)
+        }
         keyboardActionListener.onAction(action)
 
         val hookArrow = if (keyboardView.hookShiftArrow) {

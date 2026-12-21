@@ -20,6 +20,7 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.data.theme.model.TextKeyboard
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.broadcast.InputBroadcastReceiver
+import com.osfans.trime.ime.english.EnglishInputController
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.keyboard.KeyboardPrefs.isLandscapeMode
 import com.osfans.trime.ime.popup.PopupDelegate
@@ -48,6 +49,7 @@ class KeyboardWindow(di: DI) :
     private val theme: Theme by instance()
     private val rime: RimeSession by instance()
     private val commonKeyboardActionListener: CommonKeyboardActionListener by instance()
+    private val english: EnglishInputController by instance()
     private val popup: PopupDelegate by instance()
     private val enterKeyDisplay: EnterKeyDisplayDelegate by instance()
 
@@ -168,7 +170,7 @@ class KeyboardWindow(di: DI) :
 
         val config = selectKeyboardConfig(target)
         val keyboard = activeKeyboard ?: Keyboard(context, theme, computeAllowedWidth(), config)
-        val view = currentKeyboardView ?: KeyboardView(context, theme, keyboard, popup, service, keyboardActionListener, enterKeyDisplay)
+        val view = currentKeyboardView ?: KeyboardView(context, theme, keyboard, popup, service, keyboardActionListener, enterKeyDisplay, english)
 
         if (activeKeyboard == null) {
             cachedKeyboards[target] = keyboard to view

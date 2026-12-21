@@ -15,6 +15,12 @@ interface KeyboardActionListener {
      */
     fun onPress(keyEventCode: Int)
 
+    /**
+     * Reports where a key was touched, in keyboard pixel coordinates. Sent right before
+     * [onAction] for a plain tap so that listeners can correct taps by position.
+     */
+    fun onTouchPoint(x: Float, y: Float) {}
+
     fun onAction(action: KeyAction)
 
     /**

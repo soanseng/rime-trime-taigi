@@ -21,6 +21,7 @@ import com.osfans.trime.data.theme.Theme
 import com.osfans.trime.ime.broadcast.EnterKeyDisplayDelegate
 import com.osfans.trime.ime.core.TrimeInputMethodService
 import com.osfans.trime.ime.english.EnglishInputController
+import com.osfans.trime.ime.english.GlideLabel
 import com.osfans.trime.ime.english.KeyBox
 import com.osfans.trime.ime.english.Pt
 import com.osfans.trime.ime.popup.PopupDelegate
@@ -167,7 +168,10 @@ class KeyboardView(
         canvas.drawPath(trailPath, trailPaint)
         if (label.isNotEmpty()) {
             val head = points.last()
-            val halfW = labelPaint.measureText(label) / 2 + 12f * density
+            val padX = 12f * density
+            val maxTextWidth = width - paddingLeft - paddingRight - 2 * padX
+            val shown = GlideLabel.fitTail(label) { labelPaint.measureText(it) <= maxTextWidth }
+            val halfW = labelPaint.measureText(shown) / 2 + padX
             val halfH = 22f * density
             // above the fingertip so the finger does not hide it, kept inside the keyboard
             val cx = head.x.coerceIn(halfW, (width - paddingLeft - paddingRight - halfW).coerceAtLeast(halfW))
@@ -176,7 +180,7 @@ class KeyboardView(
             labelBgPaint.alpha = (alpha * (LABEL_BG_COLOR ushr 24)).toInt()
             labelPaint.alpha = (alpha * 255).toInt()
             canvas.drawRoundRect(labelRect, halfH, halfH, labelBgPaint)
-            canvas.drawText(label, cx, cy - (labelPaint.ascent() + labelPaint.descent()) / 2, labelPaint)
+            canvas.drawText(shown, cx, cy - (labelPaint.ascent() + labelPaint.descent()) / 2, labelPaint)
         }
         canvas.restore()
     }

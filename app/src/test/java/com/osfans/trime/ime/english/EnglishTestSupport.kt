@@ -40,6 +40,16 @@ internal object EnglishTestSupport {
         return file.useLines { EnglishLexicon.parse(it) }
     }
 
+    /** Lexicon parsed from a shipped swipe lexicon, e.g. `taigi` or `liur`. */
+    fun glideLexicon(schema: String): EnglishLexicon {
+        val file = File("src/main/assets/$schema/glide_lexicon.tsv").takeIf { it.isFile }
+            ?: File("app/src/main/assets/$schema/glide_lexicon.tsv").takeIf { it.isFile }
+            ?: error("$schema/glide_lexicon.tsv not found relative to ${File("").absolutePath}")
+        return file.useLines { EnglishLexicon.parse(it) }
+    }
+
+    fun taigiLexicon() = glideLexicon("taigi")
+
     /**
      * A hand-drawn swipe over [word]: the polyline through its key centres, sampled every [step] px,
      * with uniform noise of up to ±[noise] key widths and a slow perpendicular wobble of [wobble] key widths.

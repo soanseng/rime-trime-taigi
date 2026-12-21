@@ -42,6 +42,7 @@ class EnglishInputController(override val di: DI) :
     private val broadcaster: InputBroadcaster by instance()
 
     private val assistEnabled by AppPrefs.defaultInstance().keyboard.englishAssist
+    private val rimeGlideEnabled by AppPrefs.defaultInstance().keyboard.rimeGlide
 
     private class Engine(val lexicon: EnglishLexicon) {
         val tap = TapCorrector(lexicon)
@@ -50,6 +51,10 @@ class EnglishInputController(override val di: DI) :
 
     @Volatile
     private var engine: Engine? = null
+
+    /** Swipe decoders for Rime schemas, keyed by lexicon asset; loaded on first use. */
+    private val schemaDecoders = HashMap<String, GlideDecoder>()
+    private val schemaLoading = HashSet<String>()
 
     private val typed = StringBuilder()
     private val points = ArrayList<Pt>()
@@ -103,6 +108,43 @@ class EnglishInputController(override val di: DI) :
         if (!assistEnabled || engine == null) return false
         val status = rime.run { statusCached }
         if (!status.isAsciiMode || status.isComposing) return false
+        return editorAllowsAssist()
+    }
+
+    /** The swipe lexicon of the active Rime schema, when it types letters (not ASCII mode). */
+    private fun rimeGlideDecoder(): GlideDecoder? {
+        if (!rimeGlideEnabled) return null
+        val status = rime.run { statusCached }
+        if (status.isAsciiMode) return null
+        val asset = glideAssetOf(status.schemaId) ?: return null
+        val decoder = synchronized(schemaDecoders) { schemaDecoders[asset] }
+        if (decoder == null) {
+            loadSchemaLexicon(asset)
+            return null
+        }
+        return decoder.takeIf { editorAllowsAssist() }
+    }
+
+    private fun glideAssetOf(schemaId: String): String? = when {
+        schemaId.startsWith(TAIGI_SCHEMA_PREFIX) -> TAIGI_LEXICON_ASSET
+        schemaId == LIUR_SCHEMA -> LIUR_LEXICON_ASSET
+        else -> null
+    }
+
+    private fun loadSchemaLexicon(asset: String) {
+        if (!schemaLoading.add(asset)) return
+        service.lifecycleScope.launch {
+            val decoder = withContext(Dispatchers.Default) {
+                runCatching {
+                    service.assets.open(asset).bufferedReader().useLines { GlideDecoder(EnglishLexicon.parse(it)) }
+                }.onFailure { Timber.e(it, "Failed to load swipe lexicon $asset") }.getOrNull()
+            }
+            if (decoder != null) synchronized(schemaDecoders) { schemaDecoders[asset] = decoder }
+            schemaLoading.remove(asset)
+        }
+    }
+
+    private fun editorAllowsAssist(): Boolean {
         val inputType = service.currentInputEditorInfo?.inputType ?: return false
         if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
         return when (inputType and InputType.TYPE_MASK_VARIATION) {
@@ -119,7 +161,7 @@ class EnglishInputController(override val di: DI) :
     }
 
     /** True when the swipe-typing recognizer should look at touches right now. */
-    fun canGlide(): Boolean = isActive() && letterKeys().isNotEmpty()
+    fun canGlide(): Boolean = (isActive() || rimeGlideDecoder() != null) && letterKeys().isNotEmpty()
 
     /** Returns true when the key was consumed; false lets it continue to Rime. */
     fun handleKey(code: Int, meta: Int): Boolean {
@@ -181,6 +223,10 @@ class EnglishInputController(override val di: DI) :
 
     /** Takes a finished swipe path; the best word becomes the composing text. */
     fun commitGlide(path: List<Pt>) {
+        rimeGlideDecoder()?.let {
+            commitRimeGlide(it, path)
+            return
+        }
         val eng = engine ?: return
         val words = eng.glide.decode(path, letterKeys(), MAX_SUGGESTIONS).map { it.word }
         if (words.isEmpty()) return
@@ -190,6 +236,12 @@ class EnglishInputController(override val di: DI) :
         typed.append(suggestions.first())
         glided = true
         showComposing()
+    }
+
+    /** The best spelling is typed into Rime, which then offers its own candidates for it. */
+    private fun commitRimeGlide(decoder: GlideDecoder, path: List<Pt>) {
+        val spelling = decoder.decode(path, letterKeys(), 1).firstOrNull()?.word ?: return
+        service.postRimeJob { simulateKeySequence(spelling) }
     }
 
     private fun letterOf(code: Int, meta: Int): Char? {
@@ -282,5 +334,9 @@ class EnglishInputController(override val di: DI) :
     companion object {
         private const val LEXICON_ASSET = "english/en_freq.tsv"
         private const val MAX_SUGGESTIONS = 5
+        private const val TAIGI_LEXICON_ASSET = "taigi/glide_lexicon.tsv"
+        private const val LIUR_LEXICON_ASSET = "liur/glide_lexicon.tsv"
+        private const val TAIGI_SCHEMA_PREFIX = "phah_taibun"
+        private const val LIUR_SCHEMA = "liur"
     }
 }

@@ -47,6 +47,7 @@
     <string name="key_repeat_interval">重複按鍵的間隔</string>
     <string name="popup_on_key_press">按鍵的時浮出字</string>
     <string name="english_assist">英語自動校正佮滑動輸入（ASCII 模式）</string>
+    <string name="rime_glide">台語（免調拼音）佮嘸蝦米滑動輸入</string>
     <string name="expand_keypress_area_to_edge">共按鍵的範圍擴到邊仔</string>
     <string name="use_soft_cursor">佇預編輯區用軟式游標（^）</string>
     <string name="deploy">部署</string>

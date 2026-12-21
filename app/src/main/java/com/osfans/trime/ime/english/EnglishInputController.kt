@@ -118,6 +118,9 @@ class EnglishInputController(override val di: DI) :
         return if (isZhuyinSchema()) cachedBoxes else cachedLetterBoxes
     }
 
+    /** How a swiped key is echoed on the keyboard: its visible symbol (ㄋ for `s` on 注音), the letter elsewhere. */
+    fun glideLabelOf(key: Char): Char = if (isZhuyinSchema()) ZhuyinKeyLabels.labelOf(key) else key
+
     private fun isZhuyinSchema(): Boolean {
         val status = rime.run { statusCached }
         return !status.isAsciiMode && glideAssetOf(status.schemaId) == ZHUYIN_LEXICON_ASSET

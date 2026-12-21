@@ -99,8 +99,9 @@ class KeyboardView(
     private var glideTracking = false
     private var gliding = false
 
-    /** Letters passed over so far, consecutive repeats collapsed; shown while swiping. */
+    /** Keys passed over so far as the keyboard shows them, consecutive repeats collapsed; echoed while swiping. */
     private val glideLabel = StringBuilder()
+    private var lastGlideKey: Char? = null
 
     private val density = resources.displayMetrics.density
     private val trailPath = Path()
@@ -135,6 +136,7 @@ class KeyboardView(
         glidePath.clear()
         glideKeys.clear()
         glideLabel.setLength(0)
+        lastGlideKey = null
         glideTracking = false
         gliding = false
     }
@@ -142,7 +144,8 @@ class KeyboardView(
     private fun trackLetter(p: Pt) {
         letterAt(p, english.glideKeys())?.let {
             glideKeys.add(it)
-            if (glideLabel.lastOrNull() != it) glideLabel.append(it)
+            if (lastGlideKey != it) glideLabel.append(english.glideLabelOf(it))
+            lastGlideKey = it
         }
     }
 

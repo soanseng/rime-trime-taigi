@@ -21,14 +21,14 @@ internal class KeyLayout(keys: List<KeyBox>) {
     val keyHeight: Float = keys.map { it.h }.average().toFloat()
     val isEmpty: Boolean get() = byChar.isEmpty()
 
-    /** Squared distance from [x],[y] to the centre of [key], in units of that key's own width and height. */
+    /** Squared distance from [x], [y] to the centre of [key], in units of that key's own width and height. */
     fun keyDistanceSq(key: KeyBox, x: Float, y: Float): Double {
         val dx = (x - key.cx) / key.w.toDouble()
         val dy = (y - key.cy) / key.h.toDouble()
         return dx * dx + dy * dy
     }
 
-    /** The key character in [alphabet] whose centre is closest to [x],[y] (relative to key size). */
+    /** The key character in [alphabet] whose centre is closest to [x], [y] (relative to key size). */
     fun nearestChar(x: Float, y: Float, alphabet: CharArray): Char {
         var best = alphabet.first()
         var bestDistance = Double.MAX_VALUE

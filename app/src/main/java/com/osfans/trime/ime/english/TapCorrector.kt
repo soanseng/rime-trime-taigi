@@ -43,11 +43,14 @@ class TapCorrector(private val lexicon: EnglishLexicon) {
                         offer(word, swapped, TRANSPOSITION_PENALTY)
                     }
                 }
+
                 taps - 1 -> offer(word, bestSkippedTap(word, loglik, prefix, suffix), EDIT_PENALTY)
+
                 taps + 1 -> {
                     offer(word, bestMissingLetter(word, loglik, prefix, suffix), EDIT_PENALTY)
                     offerCompletion(word, loglik, ::offer)
                 }
+
                 else -> if (word.length > taps) offerCompletion(word, loglik, ::offer)
             }
         }
@@ -114,11 +117,10 @@ class TapCorrector(private val lexicon: EnglishLexicon) {
         return (0 until taps).maxOf { prefix[it] + suffix[it] }
     }
 
-    private fun tapLikelihoods(point: Pt, layout: KeyLayout) =
-        DoubleArray(ALPHABET_SIZE) { letter ->
-            val key = layout.byLetter[letter] ?: return@DoubleArray MISSING_KEY_LIKELIHOOD
-            -0.5 * layout.keyDistanceSq(key, point.x, point.y) / (SIGMA * SIGMA)
-        }
+    private fun tapLikelihoods(point: Pt, layout: KeyLayout) = DoubleArray(ALPHABET_SIZE) { letter ->
+        val key = layout.byLetter[letter] ?: return@DoubleArray MISSING_KEY_LIKELIHOOD
+        -0.5 * layout.keyDistanceSq(key, point.x, point.y) / (SIGMA * SIGMA)
+    }
 
     private companion object {
         /** Touch spread as a fraction of the key size. */

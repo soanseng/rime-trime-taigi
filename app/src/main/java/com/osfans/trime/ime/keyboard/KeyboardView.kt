@@ -141,6 +141,7 @@ class KeyboardView(
         if (!gliding) return super.onTouchEvent(ev)
         when (ev.actionMasked) {
             MotionEvent.ACTION_MOVE -> glidePath.add(ev.toKeyboardPt())
+
             MotionEvent.ACTION_UP -> {
                 glidePath.add(ev.toKeyboardPt())
                 english.commitGlide(glidePath.toList())

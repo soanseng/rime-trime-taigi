@@ -25,8 +25,7 @@ class EnglishLexicon(entries: List<Pair<String, Long>>, isKeyChar: (Char) -> Boo
 
     fun frequency(word: String): Long = frequencies[word] ?: 0L
 
-    fun withPrefix(prefix: String, limit: Int): List<String> =
-        words.asSequence().filter { it.startsWith(prefix) }.take(limit).toList()
+    fun withPrefix(prefix: String, limit: Int): List<String> = words.asSequence().filter { it.startsWith(prefix) }.take(limit).toList()
 
     fun wordsOfLength(len: Int): List<String> = byLength[len].orEmpty()
 
@@ -43,15 +42,14 @@ class EnglishLexicon(entries: List<Pair<String, Long>>, isKeyChar: (Char) -> Boo
         val ZHUYIN_KEYS: (Char) -> Boolean = { it in '0'..'9' || it in 'a'..'z' || it in ",./;-" }
 
         /** Parses `word<TAB>frequency` lines, skipping any that are malformed. */
-        fun parse(lines: Sequence<String>, isKeyChar: (Char) -> Boolean = LETTERS): EnglishLexicon =
-            EnglishLexicon(
-                lines
-                    .mapNotNull { line ->
-                        val fields = line.split('\t')
-                        val frequency = fields.getOrNull(1)?.trim()?.toLongOrNull()
-                        if (fields.size == 2 && frequency != null) fields[0] to frequency else null
-                    }.toList(),
-                isKeyChar,
-            )
+        fun parse(lines: Sequence<String>, isKeyChar: (Char) -> Boolean = LETTERS): EnglishLexicon = EnglishLexicon(
+            lines
+                .mapNotNull { line ->
+                    val fields = line.split('\t')
+                    val frequency = fields.getOrNull(1)?.trim()?.toLongOrNull()
+                    if (fields.size == 2 && frequency != null) fields[0] to frequency else null
+                }.toList(),
+            isKeyChar,
+        )
     }
 }

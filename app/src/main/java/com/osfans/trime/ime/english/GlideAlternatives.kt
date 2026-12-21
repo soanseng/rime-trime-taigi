@@ -30,7 +30,11 @@ internal class GlideAlternatives {
      */
     fun onRimeCandidates(count: Int) {
         if (items.isEmpty()) return
-        if (count > 0) composing = true else if (composing) clear()
+        if (count > 0) {
+            composing = true
+        } else if (composing) {
+            clear()
+        }
     }
 
     /**

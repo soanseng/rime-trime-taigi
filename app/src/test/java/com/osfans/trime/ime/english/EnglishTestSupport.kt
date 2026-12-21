@@ -99,19 +99,17 @@ internal object EnglishTestSupport {
         return points
     }
 
-    private fun jitter(point: Pt, random: Random, noise: Float) =
-        Pt(
-            point.x + (random.nextFloat() * 2 - 1) * noise * KEY_WIDTH,
-            point.y + (random.nextFloat() * 2 - 1) * noise * KEY_WIDTH,
-        )
+    private fun jitter(point: Pt, random: Random, noise: Float) = Pt(
+        point.x + (random.nextFloat() * 2 - 1) * noise * KEY_WIDTH,
+        point.y + (random.nextFloat() * 2 - 1) * noise * KEY_WIDTH,
+    )
 
     /** Moves each tap of [word] by a deterministic offset of up to [spread] key widths/heights. */
-    fun offsetTaps(word: String, random: Random, spread: Float): List<Pt> =
-        word.map { c ->
-            val p = center(c)
-            Pt(
-                p.x + (random.nextFloat() * 2 - 1) * spread * KEY_WIDTH,
-                p.y + (random.nextFloat() * 2 - 1) * spread * KEY_HEIGHT,
-            )
-        }
+    fun offsetTaps(word: String, random: Random, spread: Float): List<Pt> = word.map { c ->
+        val p = center(c)
+        Pt(
+            p.x + (random.nextFloat() * 2 - 1) * spread * KEY_WIDTH,
+            p.y + (random.nextFloat() * 2 - 1) * spread * KEY_HEIGHT,
+        )
+    }
 }

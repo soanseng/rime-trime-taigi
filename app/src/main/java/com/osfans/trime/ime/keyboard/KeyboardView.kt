@@ -117,7 +117,7 @@ class KeyboardView(
                 resetGlide()
                 if (english.canGlide()) {
                     val p = ev.toKeyboardPt()
-                    letterAt(p, english.letterKeys())?.let {
+                    letterAt(p, english.glideKeys())?.let {
                         glideTracking = true
                         glidePath.add(p)
                         glideKeys.add(it)
@@ -128,7 +128,7 @@ class KeyboardView(
             MotionEvent.ACTION_MOVE -> if (glideTracking && !gliding) {
                 val p = ev.toKeyboardPt()
                 glidePath.add(p)
-                letterAt(p, english.letterKeys())?.let { glideKeys.add(it) }
+                letterAt(p, english.glideKeys())?.let { glideKeys.add(it) }
                 if (glideKeys.size >= GLIDE_MIN_LETTERS) gliding = true
             }
 

@@ -67,7 +67,10 @@ class EnglishInputController(override val di: DI) :
     private var pendingPoint: Pt? = null
 
     private var cachedKeyboard: Keyboard? = null
+
+    /** Every key of the current keyboard the swipe recognizer knows: letters, digits and `,.;/-`. */
     private var cachedBoxes: List<KeyBox> = emptyList()
+    private var cachedLetterBoxes: List<KeyBox> = emptyList()
 
     init {
         service.lifecycleScope.launch {
@@ -86,22 +89,52 @@ class EnglishInputController(override val di: DI) :
         pendingPoint = Pt(x, y)
     }
 
-    /** Letter keys of the current keyboard, for position-based decoding. */
-    fun letterKeys(): List<KeyBox> {
+    private fun refreshBoxes() {
         val keyboard = KeyboardWindow.currentKeyboard
         if (keyboard !== cachedKeyboard) {
             cachedKeyboard = keyboard
             cachedBoxes = keyboard.keys.mapNotNull { it.toKeyBox() }
+            cachedLetterBoxes = cachedBoxes.filter { it.char in 'a'..'z' }
         }
-        return cachedBoxes
+    }
+
+    /** Letter keys of the current keyboard, for English tap correction and ASCII-mode swipes. */
+    fun letterKeys(): List<KeyBox> {
+        refreshBoxes()
+        return cachedLetterBoxes
+    }
+
+    /**
+     * Keys the swipe recognizer follows right now: all of the keyboard's letters, digits and `,.;/-`
+     * while Rime types 注音 (whose keys include them), otherwise just the letters.
+     */
+    fun glideKeys(): List<KeyBox> {
+        refreshBoxes()
+        return if (isZhuyinSchema()) cachedBoxes else cachedLetterBoxes
+    }
+
+    private fun isZhuyinSchema(): Boolean {
+        val status = rime.run { statusCached }
+        return !status.isAsciiMode && glideAssetOf(status.schemaId) == ZHUYIN_LEXICON_ASSET
     }
 
     private fun Key.toKeyBox(): KeyBox? {
         val code = getAction(KeyBehavior.CLICK)?.takeIf { it.modifier == 0 && !it.isModifierKey }?.code ?: return null
-        if (code !in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) return null
+        val char = keyCharOf(code) ?: return null
         val left = x - extraWidthLeft
         val w = width + extraWidthLeft + extraWidthRight
-        return KeyBox('a' + (code - KeyEvent.KEYCODE_A), left + w / 2f, y + height / 2f, w.toFloat(), height.toFloat())
+        return KeyBox(char, left + w / 2f, y + height / 2f, w.toFloat(), height.toFloat())
+    }
+
+    private fun keyCharOf(code: Int): Char? = when (code) {
+        in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> 'a' + (code - KeyEvent.KEYCODE_A)
+        in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> '0' + (code - KeyEvent.KEYCODE_0)
+        KeyEvent.KEYCODE_COMMA -> ','
+        KeyEvent.KEYCODE_PERIOD -> '.'
+        KeyEvent.KEYCODE_SEMICOLON -> ';'
+        KeyEvent.KEYCODE_SLASH -> '/'
+        KeyEvent.KEYCODE_MINUS -> '-'
+        else -> null
     }
 
     private fun isActive(): Boolean {
@@ -128,6 +161,7 @@ class EnglishInputController(override val di: DI) :
     private fun glideAssetOf(schemaId: String): String? = when {
         schemaId.startsWith(TAIGI_SCHEMA_PREFIX) -> TAIGI_LEXICON_ASSET
         schemaId == LIUR_SCHEMA -> LIUR_LEXICON_ASSET
+        schemaId in ZHUYIN_SCHEMAS -> ZHUYIN_LEXICON_ASSET
         else -> null
     }
 
@@ -136,7 +170,8 @@ class EnglishInputController(override val di: DI) :
         service.lifecycleScope.launch {
             val decoder = withContext(Dispatchers.Default) {
                 runCatching {
-                    service.assets.open(asset).bufferedReader().useLines { GlideDecoder(EnglishLexicon.parse(it)) }
+                    val keyChars = if (asset == ZHUYIN_LEXICON_ASSET) EnglishLexicon.ZHUYIN_KEYS else EnglishLexicon.LETTERS
+                    service.assets.open(asset).bufferedReader().useLines { GlideDecoder(EnglishLexicon.parse(it, keyChars)) }
                 }.onFailure { Timber.e(it, "Failed to load swipe lexicon $asset") }.getOrNull()
             }
             if (decoder != null) synchronized(schemaDecoders) { schemaDecoders[asset] = decoder }
@@ -161,7 +196,7 @@ class EnglishInputController(override val di: DI) :
     }
 
     /** True when the swipe-typing recognizer should look at touches right now. */
-    fun canGlide(): Boolean = (isActive() || rimeGlideDecoder() != null) && letterKeys().isNotEmpty()
+    fun canGlide(): Boolean = (isActive() || rimeGlideDecoder() != null) && glideKeys().isNotEmpty()
 
     /** Returns true when the key was consumed; false lets it continue to Rime. */
     fun handleKey(code: Int, meta: Int): Boolean {
@@ -240,7 +275,7 @@ class EnglishInputController(override val di: DI) :
 
     /** The best spelling is typed into Rime, which then offers its own candidates for it. */
     private fun commitRimeGlide(decoder: GlideDecoder, path: List<Pt>) {
-        val spelling = decoder.decode(path, letterKeys(), 1).firstOrNull()?.word ?: return
+        val spelling = decoder.decode(path, glideKeys(), 1).firstOrNull()?.word ?: return
         service.postRimeJob { simulateKeySequence(spelling) }
     }
 
@@ -338,5 +373,7 @@ class EnglishInputController(override val di: DI) :
         private const val LIUR_LEXICON_ASSET = "liur/glide_lexicon.tsv"
         private const val TAIGI_SCHEMA_PREFIX = "phah_taibun"
         private const val LIUR_SCHEMA = "liur"
+        private const val ZHUYIN_LEXICON_ASSET = "zhuyin/glide_lexicon.tsv"
+        private val ZHUYIN_SCHEMAS = setOf("bopomofo_tw", "bopomofo")
     }
 }

@@ -39,7 +39,7 @@
     <string name="popup_on_key_press">Popup on key press</string>
     <string name="expand_keypress_area_to_edge">Expand keypress area to edge</string>
     <string name="english_assist">English autocorrect and swipe typing (ASCII mode)</string>
-    <string name="rime_glide">Swipe typing for Taigi (toneless romanization) and Liur codes</string>
+    <string name="rime_glide">Swipe typing for Taigi (toneless romanization), Liur codes and Zhuyin</string>
     <string name="use_soft_cursor">Use soft cursor (^) in preedit</string>
     <string name="deploy">Deploy</string>
     <string name="sync_user_data_immediately">Sync user data immediately</string>

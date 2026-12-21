@@ -2,11 +2,14 @@ package com.osfans.trime.ime.english
 
 import kotlin.math.ln
 
-/** Word frequency list (lowercase `a`-`z` only), queryable by prefix and length. */
-class EnglishLexicon(entries: List<Pair<String, Long>>) {
+/**
+ * Word frequency list, queryable by prefix and length. Words consist of characters accepted by
+ * [isKeyChar]: lowercase `a`-`z` by default, or the 注音 key characters ([ZHUYIN_KEYS]) for key sequences.
+ */
+class EnglishLexicon(entries: List<Pair<String, Long>>, isKeyChar: (Char) -> Boolean = LETTERS) {
     private val frequencies: Map<String, Long> =
         entries
-            .filter { (word, frequency) -> isWord(word) && frequency > 0 }
+            .filter { (word, frequency) -> word.isNotEmpty() && word.all(isKeyChar) && frequency > 0 }
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, counts) -> counts.max() }
 
@@ -33,8 +36,14 @@ class EnglishLexicon(entries: List<Pair<String, Long>>) {
     internal fun logProbability(word: String): Double = logProbability(frequency(word).toDouble())
 
     companion object {
+        /** Lowercase `a`-`z`. */
+        val LETTERS: (Char) -> Boolean = { it in 'a'..'z' }
+
+        /** Keys of the 大千 注音 keyboard Rime's `bopomofo_tw` receives: `1-0`, `q-p`, `a-l;`, `z-m,./` and `-`. */
+        val ZHUYIN_KEYS: (Char) -> Boolean = { it in '0'..'9' || it in 'a'..'z' || it in ",./;-" }
+
         /** Parses `word<TAB>frequency` lines, skipping any that are malformed. */
-        fun parse(lines: Sequence<String>): EnglishLexicon =
+        fun parse(lines: Sequence<String>, isKeyChar: (Char) -> Boolean = LETTERS): EnglishLexicon =
             EnglishLexicon(
                 lines
                     .mapNotNull { line ->
@@ -42,8 +51,7 @@ class EnglishLexicon(entries: List<Pair<String, Long>>) {
                         val frequency = fields.getOrNull(1)?.trim()?.toLongOrNull()
                         if (fields.size == 2 && frequency != null) fields[0] to frequency else null
                     }.toList(),
+                isKeyChar,
             )
-
-        private fun isWord(word: String) = word.isNotEmpty() && word.all { it in 'a'..'z' }
     }
 }

@@ -26,6 +26,16 @@ internal object EnglishTestSupport {
             }
         }
 
+    private val zhuyinRows = listOf("1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,./-")
+
+    /** The 大千 注音 keyboard: four aligned rows of digit, letter and punctuation keys, `-` ending the bottom row. */
+    val zhuyinKeys: List<KeyBox> =
+        zhuyinRows.flatMapIndexed { row, chars ->
+            chars.mapIndexed { column, char ->
+                KeyBox(char, (column + 0.5f) * KEY_WIDTH, (row + 0.5f) * KEY_HEIGHT, KEY_WIDTH, KEY_HEIGHT)
+            }
+        }
+
     fun key(char: Char): KeyBox = keys.first { it.char == char }
 
     fun center(char: Char): Pt = key(char).let { Pt(it.cx, it.cy) }
@@ -41,18 +51,21 @@ internal object EnglishTestSupport {
     }
 
     /** Lexicon parsed from a shipped swipe lexicon, e.g. `taigi` or `liur`. */
-    fun glideLexicon(schema: String): EnglishLexicon {
+    fun glideLexicon(schema: String, isKeyChar: (Char) -> Boolean = EnglishLexicon.LETTERS): EnglishLexicon {
         val file = File("src/main/assets/$schema/glide_lexicon.tsv").takeIf { it.isFile }
             ?: File("app/src/main/assets/$schema/glide_lexicon.tsv").takeIf { it.isFile }
             ?: error("$schema/glide_lexicon.tsv not found relative to ${File("").absolutePath}")
-        return file.useLines { EnglishLexicon.parse(it) }
+        return file.useLines { EnglishLexicon.parse(it, isKeyChar) }
     }
 
     fun taigiLexicon() = glideLexicon("taigi")
 
+    fun zhuyinLexicon() = glideLexicon("zhuyin", EnglishLexicon.ZHUYIN_KEYS)
+
     /**
      * A hand-drawn swipe over [word]: the polyline through its key centres, sampled every [step] px,
      * with uniform noise of up to ±[noise] key widths and a slow perpendicular wobble of [wobble] key widths.
+     * [layout] is the keyboard the key characters of [word] are looked up on.
      */
     fun noisyTrace(
         word: String,
@@ -60,9 +73,10 @@ internal object EnglishTestSupport {
         noise: Float = 0.3f,
         wobble: Float = 0.15f,
         step: Float = 12f,
+        layout: List<KeyBox> = keys,
     ): List<Pt> {
         val corners = word.fold(mutableListOf<Char>()) { acc, c -> acc.also { if (it.lastOrNull() != c) it += c } }
-            .map(::center)
+            .map { c -> layout.first { it.char == c }.let { Pt(it.cx, it.cy) } }
         val phase = random.nextDouble(0.0, Math.PI * 2)
         val wobbleAmplitude = KEY_WIDTH * wobble.toDouble()
         val points = ArrayList<Pt>()

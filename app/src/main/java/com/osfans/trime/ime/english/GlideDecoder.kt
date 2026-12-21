@@ -8,29 +8,34 @@ import kotlin.math.sqrt
  * positions. Candidates are first pruned to words that start and end near the trace's ends.
  */
 class GlideDecoder(lexicon: EnglishLexicon) {
-    private class Entry(val word: String, val logPrior: Double) {
-        /** Letters with consecutive repeats collapsed, since a repeated letter adds no movement. */
-        val letters: IntArray =
-            buildList {
-                for (c in word) if (isEmpty() || last() != c - 'a') add(c - 'a')
-            }.toIntArray()
-    }
+    /** The distinct key characters of the lexicon, sorted; a character's position here is its index below. */
+    private val alphabet: CharArray = lexicon.words.flatMapTo(sortedSetOf<Char>()) { it.asIterable() }.toCharArray()
+    private val indexOf: Map<Char, Int> = alphabet.withIndex().associate { (i, c) -> c to i }
 
-    /** Entries bucketed by first and last letter, most frequent first. */
+    private class Entry(val word: String, val logPrior: Double, val keys: IntArray)
+
+    /** Entries bucketed by first and last key, most frequent first. */
     private val byEnds: Array<ArrayList<Entry>> =
-        Array(ALPHABET_SIZE * ALPHABET_SIZE) { ArrayList<Entry>() }.also { buckets ->
+        Array(alphabet.size * alphabet.size) { ArrayList<Entry>() }.also { buckets ->
             for (word in lexicon.words) {
-                buckets[(word.first() - 'a') * ALPHABET_SIZE + (word.last() - 'a')] +=
-                    Entry(word, lexicon.logProbability(word))
+                // Consecutive repeats are collapsed, since a repeated key adds no movement.
+                val keys = buildList {
+                    for (c in word) {
+                        val index = indexOf.getValue(c)
+                        if (isEmpty() || last() != index) add(index)
+                    }
+                }.toIntArray()
+                buckets[indexOf.getValue(word.first()) * alphabet.size + indexOf.getValue(word.last())] +=
+                    Entry(word, lexicon.logProbability(word), keys)
             }
         }
 
-    private val maxLetters: Int = byEnds.maxOf { bucket -> bucket.maxOfOrNull { it.letters.size } ?: 0 }
+    private val maxLetters: Int = byEnds.maxOfOrNull { bucket -> bucket.maxOfOrNull { it.keys.size } ?: 0 } ?: 0
 
     /** [path] is the finger trace in time order, in keyboard pixels. Returns the best words, best first. */
     fun decode(path: List<Pt>, keys: List<KeyBox>, max: Int = 5): List<Suggestion> {
         val layout = KeyLayout(keys)
-        if (path.isEmpty() || max <= 0 || layout.isEmpty) return emptyList()
+        if (path.isEmpty() || max <= 0 || layout.isEmpty || alphabet.isEmpty()) return emptyList()
 
         val unitX = 1.0 / layout.keyWidth
         val unitY = 1.0 / layout.keyHeight
@@ -39,28 +44,28 @@ class GlideDecoder(lexicon: EnglishLexicon) {
             trace[2 * i] = p.x * unitX
             trace[2 * i + 1] = p.y * unitY
         }
-        val centres = DoubleArray(ALPHABET_SIZE * 2) { Double.NaN }
-        for (letter in 0 until ALPHABET_SIZE) {
-            val key = layout.byLetter[letter] ?: continue
-            centres[2 * letter] = key.cx * unitX
-            centres[2 * letter + 1] = key.cy * unitY
+        val centres = DoubleArray(alphabet.size * 2) { Double.NaN }
+        for ((index, char) in alphabet.withIndex()) {
+            val key = layout.byChar[char] ?: continue
+            centres[2 * index] = key.cx * unitX
+            centres[2 * index + 1] = key.cy * unitY
         }
 
         val scratch = Scratch(maxOf(path.size, maxLetters))
         val resampledTrace = DoubleArray(SAMPLES * 2)
         scratch.resample(trace, path.size, resampledTrace)
         val isTap = scratch.lastLength < TAP_LENGTH
-        val startLetters = nearbyLetters(path.first(), layout)
-        val endLetters = nearbyLetters(path.last(), layout)
+        val startLetters = nearbyKeys(path.first(), layout)
+        val endLetters = nearbyKeys(path.last(), layout)
 
         val results = ArrayList<Suggestion>()
         val ideal = DoubleArray(SAMPLES * 2)
         for (start in startLetters) {
             for (end in endLetters) {
-                for (entry in byEnds[start * ALPHABET_SIZE + end]) {
+                for (entry in byEnds[start * alphabet.size + end]) {
                     if (entry.word.length < MIN_WORD_LENGTH && !isTap) continue
-                    if (!scratch.loadWord(entry.letters, centres)) continue
-                    scratch.resample(scratch.xy, entry.letters.size, ideal)
+                    if (!scratch.loadWord(entry.keys, centres)) continue
+                    scratch.resample(scratch.xy, entry.keys.size, ideal)
                     val score = PRIOR_WEIGHT * entry.logPrior - meanDistance(resampledTrace, ideal)
                     results += Suggestion(entry.word, score)
                 }
@@ -69,11 +74,12 @@ class GlideDecoder(lexicon: EnglishLexicon) {
         return results.sortedWith(compareByDescending<Suggestion> { it.score }.thenBy { it.word }).take(max)
     }
 
-    private fun nearbyLetters(point: Pt, layout: KeyLayout): List<Int> {
-        val nearest = layout.nearestLetter(point.x, point.y) - 'a'
-        return (0 until ALPHABET_SIZE).filter { letter ->
-            val key = layout.byLetter[letter] ?: return@filter false
-            letter == nearest || layout.keyDistanceSq(key, point.x, point.y) <= PRUNE_RADIUS * PRUNE_RADIUS
+    /** Indices of the lexicon keys near [point]: the nearest one and any within [PRUNE_RADIUS] key widths. */
+    private fun nearbyKeys(point: Pt, layout: KeyLayout): List<Int> {
+        val nearest = indexOf[layout.nearestChar(point.x, point.y, alphabet)]
+        return alphabet.indices.filter { index ->
+            val key = layout.byChar[alphabet[index]] ?: return@filter false
+            index == nearest || layout.keyDistanceSq(key, point.x, point.y) <= PRUNE_RADIUS * PRUNE_RADIUS
         }
     }
 
@@ -98,12 +104,12 @@ class GlideDecoder(lexicon: EnglishLexicon) {
         var lastLength = 0.0
             private set
 
-        fun loadWord(letters: IntArray, centres: DoubleArray): Boolean {
-            for ((i, letter) in letters.withIndex()) {
-                val x = centres[2 * letter]
+        fun loadWord(keys: IntArray, centres: DoubleArray): Boolean {
+            for ((i, key) in keys.withIndex()) {
+                val x = centres[2 * key]
                 if (x.isNaN()) return false
                 xy[2 * i] = x
-                xy[2 * i + 1] = centres[2 * letter + 1]
+                xy[2 * i + 1] = centres[2 * key + 1]
             }
             return true
         }

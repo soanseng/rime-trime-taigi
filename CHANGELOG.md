@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.1.0
+
+- feat(english): ASCII 模式英文自動校正（依觸控落點＋詞頻）、候選列建議、滑動輸入；內附 5 萬字詞表（SymSpell，MIT）；設定「英文自動校正與滑動輸入」
+- feat(glide): 台語（免調拼音）、嘸蝦米、注音（大千）滑動輸入——最佳結果送進 Rime，候選列最前面另列辨識前 3 名可改選；設定「台語、嘸蝦米、注音滑動輸入」
+- 實驗：Rime `enable_correction` 對台語、嘸蝦米無效，注音只有打聲調時有效但會拉低首選準確度，故未開啟
+- 上游 base 仍是 Trime v3.3.13；尚未於實機驗證滑動手感
+
 ### v1.0.3
 
 - feat(assets): 同步寫台文 1.0.4（`db1f097`）——全羅整句只佇詞內連字號、詞間空白（詞界看語料人工分詞佮教典、學科術語、地名等連字號詞；使用者拍的 `-` 保留，輕聲 `--` 黏前一詞）；上游 base 仍是 Trime v3.3.13

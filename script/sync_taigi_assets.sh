@@ -39,10 +39,14 @@ fi
 
 (cd "$PHAH_REPO" && uv run python scripts/build_trime_package.py --with-liur --apk-assets "$STAGE/shared" "${EXTRA_ARGS[@]}")
 
-rsync -a "$STAGE/shared/" "$ROOT/app/src/main/assets/shared/"
+# opencc/ 袂使直接囥入 assets: 建置的 installOpenCCData 會清掉彼个目錄,
+# 改囥覆疊目錄, 由彼个任務複製入去
+# t2s.* 排除: rime-liur 家己的版本會蓋掉 OpenCC 標準繁轉簡 (注音方案嘛用)
+rsync -a --delete --delete-excluded --exclude '/t2s.*' "$STAGE/shared/opencc/" "$ROOT/app/src/main/taigi-opencc/"
+rsync -a --exclude /opencc "$STAGE/shared/" "$ROOT/app/src/main/assets/shared/"
 # 整句重排外掛 (librime 模組), 佮 assets 內底的模型、schema 設定仝版
 rsync -a --delete --exclude tools "$PHAH_REPO/packaging/librime-phah-rank/" "$ROOT/app/src/main/jni/librime-phah-rank/"
-echo "synced: $(find "$ROOT/app/src/main/assets/shared" -type f | wc -l) files in assets/shared"
+echo "synced: $(find "$ROOT/app/src/main/assets/shared" "$ROOT/app/src/main/taigi-opencc" -type f | wc -l) files (assets/shared + taigi-opencc)"
 
 liur_commit="$(git -C "$LIUR_REPO" rev-parse HEAD 2>/dev/null || echo unknown)"
 {

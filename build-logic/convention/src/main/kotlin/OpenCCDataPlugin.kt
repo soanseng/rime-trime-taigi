@@ -40,6 +40,7 @@ class OpenCCDataPlugin : Plugin<Project> {
         val task =
             project.tasks.register<InstallOpenCCDataTask>(INSTALL_TASK) {
                 inputDir.set(project.dataBaseDir)
+                overlayDir.set(project.file("src/main/taigi-opencc"))
                 outputDir.set(project.dataInstallDir)
             }
         // make sure OpenCC data have been installed before generating data checksums
@@ -64,6 +65,12 @@ class OpenCCDataPlugin : Plugin<Project> {
         @get:PathSensitive(PathSensitivity.RELATIVE)
         @get:InputDirectory
         abstract val inputDir: DirectoryProperty
+
+        // 拍台文 fork: emoji 佮嘸蝦米轉換資料 (sync_taigi_assets.sh 產生); 這个任務
+        // 會清掉規个 outputDir, 所以愛由遮複製入去, 袂使直接囥佇 assets
+        @get:PathSensitive(PathSensitivity.RELATIVE)
+        @get:InputDirectory
+        abstract val overlayDir: DirectoryProperty
 
         @get:OutputDirectory
         abstract val outputDir: DirectoryProperty
@@ -133,6 +140,8 @@ class OpenCCDataPlugin : Plugin<Project> {
                     "OpenCC's data/dictionary, or allow-list the name in UNAVAILABLE_DICTS " +
                     "when it cannot be produced at build time."
             }
+
+            overlayDir.get().asFile.copyRecursively(output)
         }
 
         /** Every dictionary referenced as `file` by the given configs. */

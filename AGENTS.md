@@ -54,6 +54,7 @@ App ID `com.soanseng.phahtaibun`（可與官方同文並存）。網站 <https:/
 ## 紀律
 
 - 台語資產全部由 `sync_taigi_assets.sh` 從 rime-phah-taibun 產出 — 上游 merge 後**必重跑**，並 commit 其輸出（含 `taigi-assets.lock`）
+- emoji／嘸蝦米的 OpenCC 資料在 `app/src/main/taigi-opencc/`（同步產出），由 `installOpenCCData` 複製進 `assets/shared/opencc`；不要直接放進後者，建置會清掉
 - 發版前先 `make check-taigi-sync`：拍台文 repo 自上次同步後若有 schema／lua／opencc／打包相關 commit，會列出並失敗 → 先重跑同步
 - tag 前置條件：`git status` 乾淨（僅容忍已知 `liolib.c` 髒污）＋ 實機煙霧通過
 - 版本各自獨立：上游 `v3.3.x`、本 repo `v1.x`（`taigiVersion`＝tag，`versionCode`＝200000000＋major×10000000＋minor×100000＋patch×100＋stage（alpha.N＝N、beta.N＝40＋N、rc.N＝80＋N、正式＝99；見 app/build.gradle.kts），必須遞增；beta tag 寫 `v1.<m>.<n>-beta.<k>`）；release notes 記錄對應 base

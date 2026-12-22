@@ -9,7 +9,6 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
-import org.gradle.api.logging.LogLevel
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.OutputFile
@@ -18,9 +17,6 @@ import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.task
-import org.gradle.work.ChangeType
-import org.gradle.work.Incremental
-import org.gradle.work.InputChanges
 import org.jetbrains.kotlin.com.google.common.hash.Hashing
 import org.jetbrains.kotlin.com.google.common.io.ByteSource
 import java.io.File
@@ -56,8 +52,7 @@ class DataChecksumsPlugin : Plugin<Project> {
             val files: Map<String, String>,
         )
 
-        @get:Incremental
-        @get:PathSensitive(PathSensitivity.NAME_ONLY)
+        @get:PathSensitive(PathSensitivity.RELATIVE)
         @get:InputDirectory
         abstract val inputDir: DirectoryProperty
 
@@ -80,42 +75,24 @@ class DataChecksumsPlugin : Plugin<Project> {
             file.writeText(json.encodeToString(checksums))
         }
 
-        private fun deserialize(): Map<String, String> = json.decodeFromString<DataChecksums>(file.readText()).files
-
         companion object {
             fun sha256(file: File): String = ByteSource.wrap(file.readBytes()).hash(Hashing.sha256()).toString()
         }
 
         @TaskAction
-        fun execute(inputChanges: InputChanges) {
-            val map =
-                file
-                    .exists()
-                    .takeIf { it }
-                    ?.runCatching {
-                        deserialize()
-                            // remove all old dirs
-                            .filterValues { it.isNotBlank() }
-                            .toMutableMap()
-                    }?.getOrNull()
-                    ?: mutableMapOf()
+        fun execute() {
+            // always hash the whole tree: merging into the previous checksums.json
+            // kept entries for deleted files, which crashes DataManager.sync
+            val map = mutableMapOf<String, String>()
 
             fun File.allParents(): List<File> = if (parentFile == null || parentFile.invariantSeparatorsPath in map) {
                 listOf()
             } else {
                 listOf(parentFile) + parentFile.allParents()
             }
-            inputChanges.getFileChanges(inputDir).forEach { change ->
-                if (change.file.name == file.name) {
-                    return@forEach
-                }
-                logger.log(LogLevel.DEBUG, "${change.changeType}: ${change.normalizedPath}")
-                val relativeFile = change.file.relativeTo(file.parentFile)
-                val key = relativeFile.invariantSeparatorsPath
-                if (change.changeType == ChangeType.REMOVED) {
-                    map.remove(key)
-                } else {
-                    map[key] = sha256(change.file)
+            inputDir.asFileTree.forEach {
+                if (it != file) {
+                    map[it.relativeTo(file.parentFile).invariantSeparatorsPath] = sha256(it)
                 }
             }
             // calculate dirs

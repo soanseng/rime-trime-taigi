@@ -68,6 +68,9 @@ INSTALL-Trime.md) 為 MIT 授權, 見 LICENSE-PhahTaiBun.txt.
 hanlo_rules.yaml, moe700.yaml, opencc/ 等) 混合多種授權, 逐來源條款見
 LICENSE-PhahTaiBun.txt 的資料來源對照表.
 
+APK 版整句重排: phah_taibun.schema.yaml, phah_taibun_telex.schema.yaml 加 phah_rank 設定;
+phah_taibun.rank 是照 phah_taibun.gram 仝一批語料訓練的字元模型 (出處相仝)。
+
 APK 版修改 / modified in the app build
 ------------------------------------------------------------
 下列方案檔干焦共方案名佮開關狀態 (name:/states:) 轉做台灣繁體 (OpenCC s2twp),

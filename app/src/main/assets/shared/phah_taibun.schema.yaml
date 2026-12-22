@@ -67,15 +67,8 @@ engine:
     - table_translator@custom_phrase
     - lua_translator@*phah_taibun_menus  # 按鍵說明、日期、符號、Emoji 目錄、萬用查字、造詞（合一个，見該檔）
   filters:
-    - lua_filter@*phah_taibun_lighttone
-    - lua_filter@*phah_taibun_toneless
-    - lua_filter@*phah_taibun_roman_mode
-    - lua_filter@*phah_taibun_filter
-    - lua_filter@*phah_taibun_lookup
-    - lua_filter@*phah_taibun_recommend
-    - lua_filter@*phah_taibun_learn
-    - lua_filter@*phah_taibun_long_word
-    - lua_filter@*phah_taibun_homograph
+    - phah_rank_filter
+    - lua_filter@*phah_taibun_chain  # lighttone→toneless→roman_mode→filter→lookup→recommend→learn→long_word→homograph 合一个（見 lua/phah_taibun_chain.lua）
     - reverse_lookup_filter@phah_taibun_reverse_lookup
     - lua_filter@*phah_taibun_reverse_format
     - simplifier@emoji_conversion
@@ -145,7 +138,11 @@ translator:
   spelling_hints: 5
   # 組句看前後文（grammar 搭配表）：同一个無調拼音的同音詞（暗時/暗示）攏提來比。
   # 預設 1 干焦用權重上懸的詞，搭配表就無機會揀別个。
-  max_homophones: 7
+  max_sentences: 32
+  sentence_cutoff_threshold: 1000.0
+  max_homophones: 30
+  # 組句看頂一句上屏的字 (commit history)
+  contextual_suggestions: true
   comment_format:
     - "xform/^(.*)$/ [$1]/"
 
@@ -158,14 +155,15 @@ predictor:
   max_candidates: 5
   max_iterations: 1
 
-# 組句搭配表（librime-octagram）：phah_taibun.gram 由 scripts/build_grammar.py 對
-# 漢字＋羅馬字對齊的語料統計（iCorpus、國教院、教典例句、課本、NMTL、楊允言…）。
-# 組句接一个詞時，查「前文尾 1–3 字＋這个詞」，語料捌出現就加 ln(次數)。
+# 組句搭配表（librime-octagram）：字典權重是語料詞機率、phah_taibun.gram 是
+# ln P(後詞|前文)/P(後詞)，攏由 scripts/build_language_weights.py 產生。三个 penalty
+# 仝值 = 每詞固定懲罰；改了愛改彼支腳本的 PENALTY。
 # 無 octagram 外掛的平台照常會使，干焦組句無看前後文。
-# collocation_penalty -4（預設 -12）：國教院開發集 600 句調出來的。
 grammar:
   language: phah_taibun
-  collocation_penalty: -4
+  collocation_penalty: -6.3
+  non_collocation_penalty: -6.3
+  weak_collocation_penalty: -6.3
 
 reverse_lookup:
   dictionary: terra_pinyin
@@ -341,3 +339,8 @@ editor:
     BackSpace: revert
     Control+BackSpace: back_syllable
     Escape: cancel
+
+# 整句重排 (librime-phah-rank): 前 8 句照字元模型揀, 選單留一句
+phah_rank:
+  weight: 0.4
+  top: 8

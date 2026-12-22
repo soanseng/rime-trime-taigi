@@ -40,6 +40,8 @@ fi
 (cd "$PHAH_REPO" && uv run python scripts/build_trime_package.py --with-liur --apk-assets "$STAGE/shared" "${EXTRA_ARGS[@]}")
 
 rsync -a "$STAGE/shared/" "$ROOT/app/src/main/assets/shared/"
+# 整句重排外掛 (librime 模組), 佮 assets 內底的模型、schema 設定仝版
+rsync -a --delete --exclude tools "$PHAH_REPO/packaging/librime-phah-rank/" "$ROOT/app/src/main/jni/librime-phah-rank/"
 echo "synced: $(find "$ROOT/app/src/main/assets/shared" -type f | wc -l) files in assets/shared"
 
 liur_commit="$(git -C "$LIUR_REPO" rev-parse HEAD 2>/dev/null || echo unknown)"

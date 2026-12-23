@@ -6,7 +6,7 @@
 schema:
   schema_id: phah_taibun_telex
   name: "寫台文(Telex)"
-  version: "1.2.0"
+  version: "1.2.1"
   author:
     - "寫台文開發團隊"
   dependencies:
@@ -325,5 +325,5 @@ editor:
 
 # 整句重排 (librime-phah-rank): 前 8 句照字元模型揀, 選單留一句
 phah_rank:
-  weight: 0.4
+  weight: 1.0
   top: 8

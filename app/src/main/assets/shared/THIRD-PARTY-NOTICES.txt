@@ -69,7 +69,10 @@ hanlo_rules.yaml, moe700.yaml, opencc/ 等) 混合多種授權, 逐來源條款�
 LICENSE-PhahTaiBun.txt 的資料來源對照表.
 
 APK 版整句重排: phah_taibun.schema.yaml, phah_taibun_telex.schema.yaml 加 phah_rank 設定;
-phah_taibun.rank 是照 phah_taibun.gram 仝一批語料訓練的字元模型 (出處相仝)。
+phah_taibun.rank 是字元模型: phah_taibun.gram 仝一批語料 (出處相仝)
+加 Taigi-Llama-2-7B 的生成句佮分數訓練。
+Taigi-Llama-2-7B (Bohanlu; 建佇 LLaMA 2): https://huggingface.co/Bohanlu/Taigi-Llama-2-7B
+phah_taibun.rank 授權 CC BY-NC-SA 4.0 (非商用)。
 
 APK 版修改 / modified in the app build
 ------------------------------------------------------------

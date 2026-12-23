@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.2.0
+
+- feat(assets): 同步寫台文 1.2.0——字典權重換做詞機率、搭配表換做「接做伙加偌捷」，免拍調連拍規句首選 36% → 55%（國教院 held-out）
+- feat(rime): 整句重排（librime-phah-rank，4.6 MB 字元 Transformer），規句首選 59%；超過 100 ms 照引擎順序
+- fix(build): emoji、嘸蝦米的 OpenCC 轉換檔無予 installOpenCCData 清掉；checksums.json 逐擺重算（刪掉的檔袂閣留佇清單予 App 開啟就崩）
+- 上游 base 仍是 Trime v3.3.13
+
 ### v1.1.1
 
 - fix(glide): 滑動輸入閣補軌跡——滑的時陣畫出手指路線，頂懸顯示遐經過的字母，放手後淡出；先前干焦有辨識，完全看無滑佇佗

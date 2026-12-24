@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 分支自上游 Trime v3.3.12（merge-base `e09ac711`），v0.1.8 起合併上游 v3.3.13。下列為本 fork 自己的版本；上游版本紀錄從 `[3.3.13]` 起。
 
+### v1.2.2
+
+- feat(assets): 同步寫台文 1.2.2——字典詞頻、搭配表、整句重排模型（4.8 MB）加 IMA Taiwan Tongues 台語作家語料（CC BY；非商用）
+
 ### v1.2.1
 
 - feat(assets): 同步寫台文 1.2.1——整句重排換做蒸餾過的模型（猶原 4.6 MB），加權 1.0；模型檔授權 CC BY-NC-SA 4.0（非商用）

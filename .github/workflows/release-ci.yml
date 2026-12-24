@@ -80,6 +80,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # 網站「直接下載」連 releases/latest/download/phahtaibun-arm64-v8a.apk，檔名袂使綴版號
+      - name: Add the arm64 APK under a stable name
+        working-directory: app/build/outputs/apk/release
+        run: cp ./*-arm64-v8a-release.apk phahtaibun-arm64-v8a.apk
       - name: Create Stable release
         uses: softprops/action-gh-release@v3
         with:
